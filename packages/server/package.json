@@ -1,7 +1,29 @@
 {
   "name": "@melony/server",
-  "version": "0.1.0",
+  "version": "0.4.0",
   "description": "Run a hosted agent behind your own server: one key, your users, your tools.",
+  "keywords": [
+    "melony",
+    "agents",
+    "ai",
+    "chat",
+    "claude",
+    "anthropic",
+    "openai",
+    "managed-agents",
+    "tools",
+    "sse"
+  ],
+  "license": "MIT",
+  "homepage": "https://github.com/melonydev/melony/tree/main/packages/server#readme",
+  "bugs": {
+    "url": "https://github.com/melonydev/melony/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/melonydev/melony.git",
+    "directory": "packages/server"
+  },
   "type": "module",
   "exports": {
     ".": {
@@ -9,16 +31,21 @@
       "default": "./dist/index.js"
     }
   },
+  "types": "./dist/index.d.ts",
   "files": [
     "dist"
   ],
+  "sideEffects": false,
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "test": "vitest run"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",
-    "@melony/core": "workspace:*",
+    "@melony/core": "workspace:^",
     "openai": "^7.74.0"
   },
   "peerDependencies": {

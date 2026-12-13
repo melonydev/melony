@@ -7,10 +7,15 @@
     "build": "pnpm -r build",
     "test": "pnpm -r test",
     "lint": "oxlint",
-    "dev": "pnpm --filter basic dev"
+    "dev": "pnpm --filter basic dev",
+    "changeset": "changeset",
+    "version-packages": "changeset version && pnpm install --lockfile-only",
+    "release": "changeset publish"
   },
   "devDependencies": {
+    "@changesets/cli": "^3.2.0",
     "oxlint": "^1.97.0",
     "typescript": "^7.0.2"
-  }
+  },
+  "license": "MIT"
 }

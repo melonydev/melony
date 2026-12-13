@@ -1,12 +1,39 @@
 {
   "name": "@melony/core",
-  "version": "0.1.0",
+  "version": "0.4.0",
   "description": "Shared event, message and tool types for the Melony SDK.",
+  "keywords": [
+    "melony",
+    "agents",
+    "ai",
+    "chat",
+    "types"
+  ],
+  "license": "MIT",
+  "homepage": "https://github.com/melonydev/melony/tree/main/packages/core#readme",
+  "bugs": {
+    "url": "https://github.com/melonydev/melony/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/melonydev/melony.git",
+    "directory": "packages/core"
+  },
   "type": "module",
   "exports": {
-    ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" }
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
   },
-  "files": ["dist"],
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "sideEffects": false,
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "build": "tsc -p tsconfig.json"
   }

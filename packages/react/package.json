@@ -1,19 +1,49 @@
 {
   "name": "@melony/react",
-  "version": "0.1.0",
+  "version": "0.4.0",
   "description": "A calm chat UI and useChat() hook for a Melony server.",
+  "keywords": [
+    "melony",
+    "agents",
+    "ai",
+    "chat",
+    "react",
+    "chat-ui",
+    "hooks"
+  ],
+  "license": "MIT",
+  "homepage": "https://github.com/melonydev/melony/tree/main/packages/react#readme",
+  "bugs": {
+    "url": "https://github.com/melonydev/melony/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/melonydev/melony.git",
+    "directory": "packages/react"
+  },
   "type": "module",
   "exports": {
-    ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" },
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
     "./styles.css": "./dist/styles.css"
   },
-  "files": ["dist"],
-  "sideEffects": ["**/*.css"],
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "build": "tsc -p tsconfig.json && cp src/styles.css dist/styles.css"
   },
   "dependencies": {
-    "@melony/core": "workspace:*",
+    "@melony/core": "workspace:^",
     "react-markdown": "^10.1.0",
     "remark-gfm": "^4.0.1"
   },

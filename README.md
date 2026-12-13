@@ -33,6 +33,10 @@ platform ── your agent, your sessions, your key, your bill
 
 ## Quick start
 
+```bash
+npm install @melony/server @melony/react zod
+```
+
 ```ts
 // server
 import { createMelony, defineTool } from "@melony/server"
@@ -97,6 +101,18 @@ pnpm lint
 ```
 
 Run the example against a real agent: see [examples/basic](examples/basic).
+
+## Release
+
+`@melony/core`, `@melony/server` and `@melony/react` always release together at one version (a Changesets fixed group).
+
+1. With each change to a package, run `pnpm changeset` and commit the file it writes.
+2. On push to `main`, [the release workflow](.github/workflows/release.yml) opens or updates a "Version packages" pull request.
+3. Merging that pull request publishes to npm through npm trusted publishing (OIDC). There is no npm token in the repo.
+
+## License
+
+MIT
 
 ## Status
 
