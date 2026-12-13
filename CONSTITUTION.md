@@ -1,0 +1,59 @@
+# Melony SDK Constitution
+
+The Melony SDK lets a business put an agent it already built on a hosted agent platform (the **OpenAI Agents API** or **Anthropic's Claude Managed Agents**) inside its own app. It runs on the **customer's server**: it holds the platform API key, proxies the agent, runs the customer's custom tools in the customer's own process with the customer's own signed-in user, and pairs with a calm React chat UI. It is a connector, not an agent builder. Do not rebuild agent authoring, prompt IDEs, tool registries or evals. The platform owns the agent's definition.
+
+## Who this is for
+
+- **Melony is an AI agency** ([melony.agency](https://melony.agency)). It designs, builds and runs AI agents for businesses. The SDK is how the agency puts a customer's agent inside the customer's own product, next to the customer's own data and users. The agency's beliefs live in `melony-agency/PHILOSOPHY.md`, its look and voice in `melony-agency/BRAND.md`. This constitution applies them to the SDK. If the two disagree, stop and ask Dato.
+- **A typical customer project** is one assistant inside one app: an in-app agent that answers questions and takes actions for the app's signed-in users, using tools that call the app's own systems. A public agent and an internal agent are always separate agents with separate keys and tools, never one agent with modes.
+- **The customer owns everything.** The platform account, the API key, the agent, its sessions and data, the server the SDK runs on, its tools and the bill are the customer's from day one. The agency only builds and operates them on the customer's behalf. Design every feature so the customer can run it alone. Never design one that assumes the agency stays involved.
+- **No lock-in.** A customer must be able to stop working with the agency and keep running their agent: with this SDK in their own code, with a fork of it, or without Melony at all. That means no licence checks, no phone-home, no Melony-hosted service in the request path, no agency analytics or telemetry, and no data format only Melony can read. Conversations live on the customer's platform account, so leaving Melony loses nothing.
+- **Customer data stays in the customer's accounts.** The SDK sends nothing anywhere except to the customer's own platform account. It stores only what it needs to work: the session index (which session belongs to which user), in a store the customer chooses and owns. Never pool, compare or reuse one customer's data, sessions or usage for another customer, for marketing, or for training.
+- **People approve what matters.** An agent must not spend money, change a customer's account or do anything irreversible without a person's approval. Until the SDK has an approval step, calls that wait for approval are denied, and tools that act irreversibly should be designed as "the agent drafts, a person confirms" in the customer's own app. When approvals land, they are shown to the signed-in user and checked on the server, never trusted from the browser.
+- **Honest by default.** The SDK never invents numbers and never hides what it costs: the customer pays the platform directly and sees that bill.
+
+## Product
+
+- **One job:** make a platform-built agent usable inside the customer's own app, as the customer's own signed-in user.
+- **Connect, do not author.** The customer passes **platform**, **agent ID** and **API key** (and, for Anthropic, the **environment ID**) to `createMelony`. The platform is chosen in code and never inferred.
+- **Never ask for or override model, instructions, prompts, permission policies, base-URL defaults or environment configuration.** Those live on the platform. The SDK does not copy or override them.
+- **Named session settings.** Both platforms accept a few settings when a session is created, and the SDK creates those sessions: the Anthropic **environment ID** (required, ID only) and an optional **vault ID** (ID only, never credential values) on either platform. The SDK never creates, edits or configures environments or vaults; it only references existing ones by ID.
+- **Two platforms, no more.** Exactly the OpenAI Agents API and Anthropic Claude Managed Agents: hosted agent platforms where the platform owns the agent. Never add self-hosted frameworks, generic model connectors or custom URLs, and no "coming soon" entries. Adding a third platform requires amending this constitution.
+
+## Tools
+
+- **The SDK runs the customer's custom tools in the customer's own process.** This is the SDK's reason to exist: an in-app agent can act on the customer's systems as the signed-in user, without the customer deploying an MCP server. A tool is a name, a description, an input schema and a `run(input, { user })` function in the customer's code.
+- **Identity comes from the customer's auth, never from the model.** Every tool call receives the user the customer's `user(request)` function returned for that request. The model cannot choose, change or impersonate the user. Tools must scope every read and write to that user, exactly like any other endpoint in the customer's app.
+- **Input is validated before a tool runs.** Invalid input, unknown tools and thrown errors become error results for the agent. They never crash the server or reach the browser.
+- **Tool definitions live on the platform too.** The agent must declare each custom tool for the model to call it. The SDK prints the definitions (`toolDefinitions()`) for the customer to add to their agent; it never edits the agent itself.
+- **Built-in and MCP tools stay on the platform.** The SDK does not sit in the path of platform-run tools. It runs only custom tools whose calls the platform hands back.
+
+## Sessions
+
+- **The user is the tenant.** Neither platform has per-user session tenancy, so the SDK keeps one index: session ID → user ID, plus a title and preview for the history list. That index is not the conversation; messages stay on the platform and are read from it.
+- Each user sees and continues only their own sessions. Another user's session is answered with a 404, never a 403, on every route.
+- The default store is in memory, for development. Production uses a store the customer owns (for example Firestore in their own Google Cloud project). No Melony-hosted store, ever.
+
+## What the browser sees
+
+- **Replies only, by default.** Tool calls, tool results and reasoning summaries are stripped on the server before anything reaches the browser. The customer may opt in to showing tools or reasoning in their own app (`expose`).
+- Error messages shown to users are written for users. Platform error details and anything that looks like a credential are logged on the server, redacted, never sent to the browser.
+
+## Secrets
+
+- **One API key per agent**, held server-side by the customer. The customer pays. Never a key per end user.
+- Keys live **on the customer's server only**: never in the browser, never in an SSE payload, never in a JSON response, never in logs. Production keys belong in a secret manager the customer owns.
+- The SDK sets the platform base URL explicitly, so stray environment variables cannot redirect the key.
+- Vault credential values remain on the platform. The SDK may reference a vault ID, but never requests, persists, logs or proxies vault secrets.
+
+## Simplicity
+
+- A standard fetch handler `(Request) => Promise<Response>` is the integration surface, so it mounts in any server that speaks the Fetch API. Framework-specific adapters come only when a customer needs one.
+- The React package is calm and small: a chat, a history list and a composer. No analytics, no lead forms, no hand-off inbox.
+- When two designs both work, pick the smaller one.
+
+## How to apply this
+
+Before proposing API, UI or data-model changes, **read this file**. If a change would violate it, stop. Amend the constitution deliberately, with Dato's agreement. Do not drift by accumulating exceptions in code.
+
+Future agents and prompts should treat this as binding product law, not background flavor.

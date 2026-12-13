@@ -1,0 +1,251 @@
+import { useCallback, useEffect, useRef, useState } from "react"
+import type {
+  ListSessionsResponse,
+  Message,
+  MelonyEvent,
+  ReadSessionResponse,
+  SessionSummary,
+} from "@melony/core"
+import { AssistantMessageBuilder } from "./assistant-message.js"
+import { readError, readSse } from "./sse.js"
+
+/** A message in the chat. `error` is client-only: a failure shown under the reply. */
+export type ChatMessage = Message & { error?: string }
+
+export type ChatStatus = "ready" | "submitted" | "streaming"
+
+export type HeadersOption = HeadersInit | (() => HeadersInit | Promise<HeadersInit>)
+
+export type UseChatOptions = {
+  /** Where the Melony handler is mounted, e.g. "/api/assistant". */
+  endpoint: string
+  /** Extra headers, e.g. your auth token. A function is called per request. */
+  headers?: HeadersOption
+  /** Defaults to "same-origin", so your session cookie is sent. */
+  credentials?: RequestCredentials
+  /** Open this session on mount. */
+  initialSessionId?: string
+  onSessionChange?: (sessionId: string | undefined) => void
+  onEvent?: (event: MelonyEvent) => void
+  fetch?: typeof fetch
+}
+
+export type UseChat = {
+  messages: ChatMessage[]
+  sessionId: string | undefined
+  status: ChatStatus
+  /** A failure loading a chat or the history; reply errors live on the message. */
+  error: string | undefined
+  isLoadingMessages: boolean
+  send: (text: string) => void
+  stop: () => void
+  newChat: () => void
+  openSession: (sessionId: string) => void
+  sessions: SessionSummary[] | undefined
+  isLoadingSessions: boolean
+  loadSessions: () => Promise<void>
+}
+
+export function useChat(options: UseChatOptions): UseChat {
+  const optionsRef = useRef(options)
+  useEffect(() => {
+    optionsRef.current = options
+  })
+
+  const [messages, setMessages] = useState<ChatMessage[]>([])
+  const [sessionId, setSessionIdState] = useState<string | undefined>(options.initialSessionId)
+  const [status, setStatus] = useState<ChatStatus>("ready")
+  const [error, setError] = useState<string>()
+  const [isLoadingMessages, setIsLoadingMessages] = useState(Boolean(options.initialSessionId))
+  const [sessions, setSessions] = useState<SessionSummary[]>()
+  const [isLoadingSessions, setIsLoadingSessions] = useState(false)
+
+  const sessionRef = useRef(sessionId)
+  const abortRef = useRef<AbortController | null>(null)
+  const loadRef = useRef(0)
+
+  const setSessionId = useCallback((next: string | undefined) => {
+    sessionRef.current = next
+    setSessionIdState(next)
+    optionsRef.current.onSessionChange?.(next)
+  }, [])
+
+  const request = useCallback(async (path: string, init: RequestInit = {}) => {
+    const { endpoint, headers, credentials, fetch: customFetch } = optionsRef.current
+    const extra = typeof headers === "function" ? await headers() : headers
+    const merged = new Headers(extra)
+    if (init.body) merged.set("content-type", "application/json")
+    return (customFetch ?? fetch)(`${endpoint.replace(/\/$/, "")}${path}`, {
+      ...init,
+      headers: merged,
+      credentials: credentials ?? "same-origin",
+    })
+  }, [])
+
+  const loadMessages = useCallback(
+    async (id: string) => {
+      // Callers set the loading state; this only settles it.
+      const ticket = ++loadRef.current
+      try {
+        const response = await request(`/sessions/${encodeURIComponent(id)}`)
+        if (ticket !== loadRef.current) return
+        if (response.status === 404) {
+          // A chat the server no longer knows (or never belonged to this user): start over.
+          setSessionId(undefined)
+          setMessages([])
+          return
+        }
+        if (!response.ok) throw new Error(await readError(response))
+        const body = (await response.json()) as ReadSessionResponse
+        if (ticket === loadRef.current) setMessages(body.messages)
+      } catch (cause) {
+        if (ticket === loadRef.current) setError(errorText(cause))
+      } finally {
+        if (ticket === loadRef.current) setIsLoadingMessages(false)
+      }
+    },
+    [request, setSessionId],
+  )
+
+  const initialSessionId = useRef(options.initialSessionId)
+  useEffect(() => {
+    if (initialSessionId.current) void loadMessages(initialSessionId.current)
+    return () => abortRef.current?.abort()
+  }, [loadMessages])
+
+  const loadSessions = useCallback(async () => {
+    setIsLoadingSessions(true)
+    try {
+      const response = await request("/sessions")
+      if (!response.ok) throw new Error(await readError(response))
+      const body = (await response.json()) as ListSessionsResponse
+      setSessions(body.sessions)
+    } catch (cause) {
+      setError(errorText(cause))
+    } finally {
+      setIsLoadingSessions(false)
+    }
+  }, [request])
+
+  const send = useCallback(
+    (text: string) => {
+      const content = text.trim()
+      if (!content || abortRef.current) return
+
+      const controller = new AbortController()
+      abortRef.current = controller
+      loadRef.current++
+      setIsLoadingMessages(false)
+      setError(undefined)
+      setStatus("submitted")
+
+      const stamp = Date.now()
+      const assistantId = `assistant-${stamp}`
+      const builder = new AssistantMessageBuilder()
+      let shown = false
+
+      setMessages((current) => [
+        ...current,
+        { id: `user-${stamp}`, role: "user", content, createdAt: new Date().toISOString() },
+      ])
+
+      const writeAssistant = () => {
+        const snapshot = builder.snapshot()
+        const message: ChatMessage = {
+          id: assistantId,
+          role: "assistant",
+          createdAt: new Date().toISOString(),
+          ...snapshot,
+        }
+        // Updaters run later, so decide append-or-replace from the list itself.
+        setMessages((current) =>
+          current.some((item) => item.id === assistantId)
+            ? current.map((item) => (item.id === assistantId ? { ...message, createdAt: item.createdAt } : item))
+            : [...current, message],
+        )
+        if (!shown) setStatus("streaming")
+        shown = true
+      }
+
+      void (async () => {
+        try {
+          const current = sessionRef.current
+          const path = current ? `/sessions/${encodeURIComponent(current)}/messages` : "/sessions"
+          const response = await request(path, {
+            method: "POST",
+            body: JSON.stringify({ message: content }),
+            signal: controller.signal,
+          })
+          if (!response.ok) throw new Error(await readError(response))
+
+          await readSse(response, (event) => {
+            optionsRef.current.onEvent?.(event)
+            if (event.type === "session") setSessionId(event.sessionId)
+            if (builder.apply(event)) writeAssistant()
+          })
+        } catch (cause) {
+          if (controller.signal.aborted) return
+          builder.apply({ type: "error", message: errorText(cause) })
+          writeAssistant()
+        } finally {
+          if (abortRef.current === controller) abortRef.current = null
+          setStatus("ready")
+          // History is stale now; it reloads the next time it is opened.
+          setSessions(undefined)
+        }
+      })()
+    },
+    [request, setSessionId],
+  )
+
+  const stop = useCallback(() => {
+    const controller = abortRef.current
+    if (!controller) return
+    controller.abort()
+    abortRef.current = null
+    setStatus("ready")
+    const id = sessionRef.current
+    if (id) void request(`/sessions/${encodeURIComponent(id)}/cancel`, { method: "POST" }).catch(() => {})
+  }, [request])
+
+  const newChat = useCallback(() => {
+    stop()
+    loadRef.current++
+    setSessionId(undefined)
+    setMessages([])
+    setError(undefined)
+    setIsLoadingMessages(false)
+  }, [setSessionId, stop])
+
+  const openSession = useCallback(
+    (id: string) => {
+      if (abortRef.current) return
+      setSessionId(id)
+      setMessages([])
+      setError(undefined)
+      setIsLoadingMessages(true)
+      void loadMessages(id)
+    },
+    [loadMessages, setSessionId],
+  )
+
+  return {
+    messages,
+    sessionId,
+    status,
+    error,
+    isLoadingMessages,
+    send,
+    stop,
+    newChat,
+    openSession,
+    sessions,
+    isLoadingSessions,
+    loadSessions,
+  }
+}
+
+function errorText(cause: unknown) {
+  if (cause instanceof Error && cause.message) return cause.message
+  return "The agent request failed."
+}

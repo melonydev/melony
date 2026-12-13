@@ -1,0 +1,151 @@
+import { memo } from "react"
+import Markdown from "react-markdown"
+import remarkGfm from "remark-gfm"
+import type { ToolCall } from "@melony/core"
+import { AlertIcon, ChevronIcon } from "./icons.js"
+import type { ChatMessage } from "./use-chat.js"
+
+export function ChatMessages({
+  messages,
+  isWaiting,
+  agentName,
+}: {
+  messages: ChatMessage[]
+  isWaiting: boolean
+  agentName: string
+}) {
+  const showDots = isWaiting && messages.at(-1)?.role === "user"
+  return (
+    <div className="melony-messages">
+      {messages.map((message, index) =>
+        message.role === "user" ? (
+          <div key={message.id} className="melony-user melony-rise">
+            <h3 className="melony-sr-only">You said:</h3>
+            <div className="melony-user-bubble">{message.content}</div>
+          </div>
+        ) : (
+          <AssistantMessage
+            key={message.id}
+            message={message}
+            agentName={agentName}
+            isStreaming={isWaiting && index === messages.length - 1}
+          />
+        ),
+      )}
+      {showDots ? (
+        <div className="melony-dots melony-rise" role="status">
+          <span />
+          <span />
+          <span />
+          <span className="melony-sr-only">{agentName} is thinking</span>
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
+function AssistantMessage({
+  message,
+  agentName,
+  isStreaming,
+}: {
+  message: ChatMessage
+  agentName: string
+  isStreaming: boolean
+}) {
+  const tools = new Map((message.tools ?? []).map((tool) => [tool.callId, tool]))
+  const parts = message.parts?.length
+    ? message.parts
+    : message.content
+      ? [{ type: "text" as const, id: message.id, text: message.content }]
+      : []
+
+  return (
+    <div className="melony-assistant" aria-busy={isStreaming || undefined}>
+      <h3 className="melony-sr-only">{agentName} said:</h3>
+      {parts.map((part, index) => {
+        if (part.type === "thought") {
+          return part.thought.trim() ? (
+            <details key={`thought:${part.id ?? index}`} className="melony-disclosure melony-rise">
+              <summary>
+                <ChevronIcon />
+                <span>{isStreaming ? "Thinking…" : "Thought summary"}</span>
+              </summary>
+              <div className="melony-disclosure-body melony-pre">{part.thought}</div>
+            </details>
+          ) : null
+        }
+        if (part.type === "tool") {
+          const tool = tools.get(part.callId)
+          return tool ? <ToolCallBlock key={`tool:${part.callId}`} tool={tool} /> : null
+        }
+        return part.text.trim() ? <MarkdownText key={`text:${part.id ?? index}`} text={part.text} /> : null
+      })}
+      {message.error ? (
+        <div role="alert" className="melony-error melony-rise">
+          <AlertIcon />
+          <span>{message.error}</span>
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
+const MarkdownText = memo(function MarkdownText({ text }: { text: string }) {
+  return (
+    <div className="melony-markdown">
+      <Markdown
+        remarkPlugins={[remarkGfm]}
+        components={{
+          a: ({ node: _node, ...props }) => <a {...props} target="_blank" rel="noreferrer" />,
+        }}
+      >
+        {text}
+      </Markdown>
+    </div>
+  )
+})
+
+function ToolCallBlock({ tool }: { tool: ToolCall }) {
+  const failed = tool.status === "failed" || Boolean(tool.error)
+  const label = failed ? "Failed" : tool.status === "in_progress" ? "Running" : "Done"
+  const input = format(tool.arguments)
+  const output = format(tool.output)
+  return (
+    <details className="melony-disclosure melony-tool melony-rise">
+      <summary aria-label={`${tool.name || "tool"}, ${label}`}>
+        <ChevronIcon />
+        <span className="melony-tool-name">{tool.name || "tool"}</span>
+        <span className="melony-tool-status" data-failed={failed || undefined}>
+          {label}
+        </span>
+      </summary>
+      <div className="melony-disclosure-body">
+        {input ? <Payload label="Input" value={input} /> : null}
+        {failed && tool.error ? <Payload label="Error" value={tool.error} /> : null}
+        {output && !(failed && output === tool.error) ? <Payload label="Result" value={output} /> : null}
+      </div>
+    </details>
+  )
+}
+
+function Payload({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="melony-payload">
+      <div className="melony-payload-label">{label}</div>
+      <pre>{value}</pre>
+    </div>
+  )
+}
+
+function format(value: unknown) {
+  if (value === undefined || value === null || value === "") return ""
+  if (typeof value === "string") {
+    try {
+      return JSON.stringify(JSON.parse(value), null, 2)
+    } catch {
+      return value
+    }
+  }
+  return JSON.stringify(value, null, 2)
+}

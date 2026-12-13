@@ -1,0 +1,105 @@
+# Melony SDK
+
+Put the agent you built on Claude Managed Agents (or, next, the OpenAI Agents API) inside your own app. The SDK runs on **your** server: it holds the platform key, streams the agent to a React chat, and runs your custom tools in your own process with your own signed-in user. No MCP server to deploy, no Melony service in between.
+
+Read [CONSTITUTION.md](./CONSTITUTION.md) before changing the API, UI or data model.
+
+## How it works
+
+```
+browser ── <MelonyChat endpoint="/api/assistant" />
+   │  fetch + SSE (replies only)
+   ▼
+your server ── melony.handler()
+   │  user(req) → your auth decides who is asking
+   │  custom tool calls → run(input, { user }) in this process
+   ▼
+platform ── your agent, your sessions, your key, your bill
+```
+
+- **One key, server-side.** The browser never sees it.
+- **Identity from your auth.** Every tool call gets the user your `user(req)` returned. The model cannot pick a different one.
+- **Your tools, your process.** `defineTool` with a zod schema; the SDK validates input, runs it, returns the result and continues the stream.
+- **Each user sees only their own chats.** A small session index (session → user) in a store you own.
+- **Replies only, by default.** Tool calls, tool results and reasoning stay on the server unless you opt in.
+
+## Packages
+
+| Package | What it is |
+| --- | --- |
+| [`@melony/server`](packages/server) | `createMelony`, `defineTool`, the fetch handler, session stores |
+| [`@melony/react`](packages/react) | `<MelonyChat />` and the headless `useChat()` hook |
+| [`@melony/core`](packages/core) | Shared event, message and tool types |
+
+## Quick start
+
+```ts
+// server
+import { createMelony, defineTool } from "@melony/server"
+import { z } from "zod"
+
+const melony = createMelony({
+  platform: "anthropic",
+  agentId: process.env.MELONY_AGENT_ID!,
+  apiKey: process.env.ANTHROPIC_API_KEY!,
+  environmentId: process.env.MELONY_ENVIRONMENT_ID!,
+  user: async (req) => {
+    const session = await getSession(req) // your auth
+    return session ? { id: session.userId } : null
+  },
+  tools: [
+    defineTool({
+      name: "list_my_orders",
+      description: "List the signed-in customer's orders.",
+      input: z.object({}),
+      run: (_input, { user }) => db.orders.findMany({ where: { userId: user.id } }),
+    }),
+  ],
+})
+
+// Any Fetch API server. Hono shown:
+app.all("/api/assistant/*", (c) => melony.handler()(c.req.raw))
+```
+
+```tsx
+// browser
+import { MelonyChat } from "@melony/react"
+import "@melony/react/styles.css"
+
+<MelonyChat endpoint="/api/assistant" title="Order assistant" />
+```
+
+Then add each custom tool to the agent on the platform, so the model can call it. `toolDefinitions(tools)` prints the JSON to paste into the agent config. Melony never edits your agent.
+
+## Routes
+
+The handler matches on the path's end, so it works under any prefix.
+
+| Route | What it does |
+| --- | --- |
+| `POST …/sessions` `{ message }` | Create a session and stream the first turn (SSE) |
+| `POST …/sessions/:id/messages` `{ message }` | Continue one of your sessions (SSE) |
+| `POST …/sessions/:id/cancel` | Interrupt the running turn |
+| `GET …/sessions` | List your sessions |
+| `GET …/sessions/:id` | Read one of your sessions |
+
+No user → `401`. Someone else's session → `404`.
+
+## Develop
+
+```bash
+pnpm install
+pnpm build
+pnpm test
+pnpm lint
+```
+
+Run the example against a real agent: see [examples/basic](examples/basic).
+
+## Status
+
+- Claude Managed Agents: supported.
+- OpenAI Agents API: next step (the adapter interface is in place).
+- Approvals (`needsApproval`): later. Until then, calls that wait for approval are denied.
+- Persistent session store (Firestore) and the Cloud Run template: later, see [templates/cloud-run](templates/cloud-run).
+- Next.js: out of scope for now. The handler is a plain fetch handler, so a route handler can call it, but it is not tested there.

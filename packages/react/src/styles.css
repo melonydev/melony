@@ -1,0 +1,633 @@
+/*
+ * @melony/react: calm defaults. Override any --melony-* variable on .melony
+ * (or an ancestor) to match your app. Dark mode follows a .dark class on an
+ * ancestor, or data-theme="dark" on .melony.
+ */
+
+.melony {
+  --melony-background: #fcfcfc;
+  --melony-surface: #ffffff;
+  --melony-foreground: #0f0f11;
+  --melony-muted: #efebe3;
+  --melony-muted-foreground: #5d564b;
+  --melony-subtle-foreground: #7f776a;
+  --melony-border: #d1c9b9;
+  --melony-primary: #0f0f11;
+  --melony-primary-foreground: #fcfcfc;
+  --melony-ring: #dd6d45;
+  --melony-danger: #b42318;
+  --melony-radius: 16px;
+  --melony-font: "Geist Variable", Geist, ui-sans-serif, system-ui, sans-serif;
+  --melony-mono: "Geist Mono Variable", "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --melony-ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--melony-background);
+  color: var(--melony-foreground);
+  font-family: var(--melony-font);
+  font-size: 15px;
+  line-height: 1.6;
+  letter-spacing: -0.005em;
+  -webkit-font-smoothing: antialiased;
+}
+
+.dark .melony,
+.melony[data-theme="dark"] {
+  --melony-background: #0f0f11;
+  --melony-surface: #1b1916;
+  --melony-foreground: #fcfcfc;
+  --melony-muted: #2b2824;
+  --melony-muted-foreground: #a9a192;
+  --melony-subtle-foreground: #a9a192;
+  --melony-border: rgb(255 255 255 / 0.13);
+  --melony-primary: #fcfcfc;
+  --melony-primary-foreground: #0f0f11;
+  --melony-danger: #f97066;
+}
+
+.melony *,
+.melony *::before,
+.melony *::after {
+  box-sizing: border-box;
+}
+
+.melony button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.melony :focus-visible {
+  outline: 2px solid var(--melony-ring);
+  outline-offset: 2px;
+}
+
+.melony-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Header */
+
+.melony-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 56px;
+  flex-shrink: 0;
+  padding: 0 12px 0 16px;
+  border-bottom: 1px solid color-mix(in srgb, var(--melony-foreground) 7%, transparent);
+}
+
+.melony-heading {
+  flex: 1;
+  min-width: 0;
+}
+
+.melony-title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.melony-subtitle {
+  margin: 0;
+  font-size: 12px;
+  color: var(--melony-muted-foreground);
+}
+
+.melony-icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--melony-muted-foreground) !important;
+  transition: background-color 150ms, color 150ms;
+}
+
+.melony-icon-button:hover {
+  background: var(--melony-muted);
+  color: var(--melony-foreground) !important;
+}
+
+.melony-icon-button:disabled {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+/* Body */
+
+.melony-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.melony-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.melony-center {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 32px;
+  text-align: center;
+}
+
+.melony-greeting h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+
+.melony-greeting p,
+.melony-notice p {
+  margin: 0;
+  font-size: 14px;
+  color: var(--melony-muted-foreground);
+  text-wrap: pretty;
+}
+
+.melony-notice svg {
+  color: var(--melony-muted-foreground);
+}
+
+.melony-spinner::after {
+  content: "";
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--melony-border);
+  border-top-color: var(--melony-muted-foreground);
+  border-radius: 9999px;
+  animation: melony-spin 0.8s linear infinite;
+}
+
+/* Messages */
+
+.melony-messages {
+  display: flex;
+  flex-direction: column;
+  gap: 40px;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 20px 16px 32px;
+}
+
+.melony-user {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.melony-user-bubble {
+  max-width: 85%;
+  padding: 10px 16px;
+  border-radius: var(--melony-radius) var(--melony-radius) 6px var(--melony-radius);
+  background: var(--melony-muted);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.melony-assistant {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.melony-markdown {
+  overflow-wrap: anywhere;
+}
+
+.melony-markdown > :first-child {
+  margin-top: 0;
+}
+
+.melony-markdown > :last-child {
+  margin-bottom: 0;
+}
+
+.melony-markdown p,
+.melony-markdown ul,
+.melony-markdown ol,
+.melony-markdown pre,
+.melony-markdown table,
+.melony-markdown blockquote {
+  margin: 0 0 12px;
+}
+
+.melony-markdown ul,
+.melony-markdown ol {
+  padding-left: 22px;
+}
+
+.melony-markdown h1,
+.melony-markdown h2,
+.melony-markdown h3,
+.melony-markdown h4 {
+  margin: 20px 0 8px;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+.melony-markdown a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
+  text-underline-offset: 2px;
+}
+
+.melony-markdown a:hover {
+  text-decoration-color: var(--melony-ring);
+}
+
+.melony-markdown code {
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--melony-muted);
+  font-family: var(--melony-mono);
+  font-size: 0.875em;
+}
+
+.melony-markdown pre {
+  padding: 12px 14px;
+  overflow-x: auto;
+  border: 1px solid var(--melony-border);
+  border-radius: 12px;
+  background: var(--melony-surface);
+}
+
+.melony-markdown pre code {
+  padding: 0;
+  background: none;
+}
+
+.melony-markdown blockquote {
+  padding-left: 12px;
+  border-left: 2px solid var(--melony-border);
+  color: var(--melony-muted-foreground);
+}
+
+.melony-markdown table {
+  display: block;
+  overflow-x: auto;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.melony-markdown th,
+.melony-markdown td {
+  padding: 6px 10px;
+  border: 1px solid var(--melony-border);
+  text-align: left;
+}
+
+.melony-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--melony-danger) 7%, transparent);
+  color: var(--melony-danger);
+  font-size: 14px;
+}
+
+.melony-error svg {
+  flex-shrink: 0;
+  margin-top: 3px;
+}
+
+/* Tool calls and thought summaries */
+
+.melony-disclosure {
+  border: 1px solid var(--melony-border);
+  border-radius: 12px;
+  font-size: 14px;
+}
+
+.melony-tool {
+  background: var(--melony-surface);
+}
+
+.melony-disclosure summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  color: var(--melony-muted-foreground);
+  cursor: pointer;
+  list-style: none;
+}
+
+.melony-disclosure summary::-webkit-details-marker {
+  display: none;
+}
+
+.melony-disclosure summary:hover {
+  color: var(--melony-foreground);
+}
+
+.melony-chevron {
+  flex-shrink: 0;
+  transition: transform 150ms;
+}
+
+.melony-disclosure[open] .melony-chevron {
+  transform: rotate(90deg);
+}
+
+.melony-tool-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--melony-foreground);
+  font-family: var(--melony-mono);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.melony-tool-status {
+  font-size: 12px;
+}
+
+.melony-tool-status[data-failed] {
+  color: var(--melony-danger);
+}
+
+.melony-disclosure-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0 12px 12px;
+  color: var(--melony-muted-foreground);
+}
+
+.melony-pre {
+  white-space: pre-wrap;
+}
+
+.melony-payload-label {
+  margin-bottom: 4px;
+  font-family: var(--melony-mono);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.melony-payload pre {
+  max-height: 240px;
+  margin: 0;
+  padding: 8px 10px;
+  overflow: auto;
+  border-radius: 8px;
+  background: var(--melony-muted);
+  color: var(--melony-foreground);
+  font-family: var(--melony-mono);
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* History */
+
+.melony-history {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 8px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.melony-history button {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  text-align: left;
+  transition: background-color 150ms;
+}
+
+.melony-history button:hover,
+.melony-history button[aria-current="true"] {
+  background: var(--melony-muted);
+}
+
+.melony-history-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  width: 100%;
+}
+
+.melony-history-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.melony-history-date,
+.melony-history-preview {
+  font-size: 12px;
+  color: var(--melony-muted-foreground);
+}
+
+.melony-history-preview {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Composer */
+
+.melony-composer {
+  padding: 0 12px max(12px, env(safe-area-inset-bottom));
+  max-width: 744px;
+  width: 100%;
+  margin: 0 auto;
+}
+
+.melony-composer-box {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--melony-border);
+  border-radius: var(--melony-radius);
+  background: var(--melony-surface);
+  box-shadow: 0 1px 2px rgb(15 15 17 / 0.04), 0 4px 16px rgb(15 15 17 / 0.04);
+  cursor: text;
+  transition: border-color 200ms var(--melony-ease);
+}
+
+.melony-composer-box:focus-within {
+  border-color: color-mix(in srgb, var(--melony-ring) 40%, var(--melony-border));
+}
+
+.melony-composer-box[data-disabled] {
+  opacity: 0.6;
+}
+
+.melony-composer textarea {
+  width: 100%;
+  min-height: 52px;
+  max-height: 240px;
+  padding: 14px 18px 4px;
+  border: 0;
+  outline: none;
+  resize: none;
+  background: transparent;
+  color: var(--melony-foreground);
+  font: inherit;
+}
+
+.melony-composer textarea::placeholder {
+  color: var(--melony-subtle-foreground);
+}
+
+.melony-composer textarea:focus-visible {
+  outline: none;
+}
+
+.melony-composer-actions {
+  display: flex;
+  justify-content: flex-end;
+  padding: 0 10px 10px;
+}
+
+.melony-send {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: var(--melony-primary);
+  color: var(--melony-primary-foreground) !important;
+  transition: transform 150ms, opacity 150ms, background-color 150ms;
+}
+
+.melony-send:active {
+  transform: scale(0.95);
+}
+
+.melony-send:disabled {
+  background: var(--melony-muted);
+  color: var(--melony-subtle-foreground) !important;
+  pointer-events: none;
+}
+
+.melony-hint {
+  margin: 10px 0 0;
+  text-align: center;
+  font-size: 12px;
+  color: var(--melony-subtle-foreground);
+}
+
+/* Motion: short, quiet fades */
+
+.melony-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  color: var(--melony-muted-foreground);
+}
+
+.melony-dots > span:not(.melony-sr-only) {
+  width: 5px;
+  height: 5px;
+  border-radius: 9999px;
+  background: currentColor;
+  animation: melony-dot 1.2s var(--melony-ease) infinite;
+}
+
+.melony-dots > span:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.melony-dots > span:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+.melony-rise {
+  animation: melony-rise 260ms var(--melony-ease) both;
+}
+
+@keyframes melony-rise {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes melony-dot {
+  0%,
+  80%,
+  100% {
+    opacity: 0.3;
+  }
+  40% {
+    opacity: 1;
+  }
+}
+
+@keyframes melony-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .melony-rise,
+  .melony-dots > span:not(.melony-sr-only),
+  .melony-spinner::after {
+    animation: none;
+  }
+}
