@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react"
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react"
 import type { SessionSummary } from "@melony/core"
 import { Composer } from "./composer.js"
 import { AlertIcon, BackIcon, HistoryIcon, NewChatIcon } from "./icons.js"
@@ -33,11 +33,13 @@ export function MelonyChat({
   const chat = useChat(options)
   const [showHistory, setShowHistory] = useState(false)
   const isBusy = chat.status !== "ready"
-  const { sessions, isLoadingSessions, loadSessions } = chat
 
-  useEffect(() => {
-    if (showHistory && !sessions && !isLoadingSessions) void loadSessions()
-  }, [showHistory, sessions, isLoadingSessions, loadSessions])
+  // History loads once per open, from the click. A failure shows "Try again"
+  // instead of retrying, so a down server never gets a stream of requests.
+  const openHistory = () => {
+    setShowHistory(true)
+    void chat.loadSessions()
+  }
 
   let body: ReactNode
   if (showHistory) {
@@ -45,6 +47,8 @@ export function MelonyChat({
       <History
         sessions={chat.sessions}
         isLoading={chat.isLoadingSessions}
+        error={chat.sessionsError}
+        onRetry={() => void chat.loadSessions()}
         activeId={chat.sessionId}
         onOpen={(id) => {
           chat.openSession(id)
@@ -91,7 +95,7 @@ export function MelonyChat({
           <button
             type="button"
             className="melony-icon-button"
-            onClick={() => setShowHistory(true)}
+            onClick={openHistory}
             disabled={isBusy}
             aria-label="Previous chats"
             title="Previous chats"
@@ -159,14 +163,29 @@ function ScrollArea({ dependency, children }: { dependency: unknown; children: R
 function History({
   sessions,
   isLoading,
+  error,
+  onRetry,
   activeId,
   onOpen,
 }: {
   sessions?: SessionSummary[]
   isLoading: boolean
+  error?: string
+  onRetry: () => void
   activeId?: string
   onOpen: (id: string) => void
 }) {
+  if (error && !isLoading) {
+    return (
+      <div className="melony-center melony-notice" role="alert">
+        <AlertIcon />
+        <p>{error}</p>
+        <button type="button" className="melony-retry" onClick={onRetry}>
+          Try again
+        </button>
+      </div>
+    )
+  }
   if (isLoading || !sessions) {
     return <div className="melony-center melony-spinner" role="status" aria-label="Loading chats" />
   }

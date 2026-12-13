@@ -43,6 +43,9 @@ export type UseChat = {
   openSession: (sessionId: string) => void
   sessions: SessionSummary[] | undefined
   isLoadingSessions: boolean
+  /** A failure loading the history list. */
+  sessionsError: string | undefined
+  /** Fetch the history list. Called on demand only; it never retries by itself. */
   loadSessions: () => Promise<void>
 }
 
@@ -59,6 +62,7 @@ export function useChat(options: UseChatOptions): UseChat {
   const [isLoadingMessages, setIsLoadingMessages] = useState(Boolean(options.initialSessionId))
   const [sessions, setSessions] = useState<SessionSummary[]>()
   const [isLoadingSessions, setIsLoadingSessions] = useState(false)
+  const [sessionsError, setSessionsError] = useState<string>()
 
   const sessionRef = useRef(sessionId)
   const abortRef = useRef<AbortController | null>(null)
@@ -115,13 +119,14 @@ export function useChat(options: UseChatOptions): UseChat {
 
   const loadSessions = useCallback(async () => {
     setIsLoadingSessions(true)
+    setSessionsError(undefined)
     try {
       const response = await request("/sessions")
       if (!response.ok) throw new Error(await readError(response))
       const body = (await response.json()) as ListSessionsResponse
       setSessions(body.sessions)
     } catch (cause) {
-      setError(errorText(cause))
+      setSessionsError(errorText(cause))
     } finally {
       setIsLoadingSessions(false)
     }
@@ -190,8 +195,6 @@ export function useChat(options: UseChatOptions): UseChat {
         } finally {
           if (abortRef.current === controller) abortRef.current = null
           setStatus("ready")
-          // History is stale now; it reloads the next time it is opened.
-          setSessions(undefined)
         }
       })()
     },
@@ -241,6 +244,7 @@ export function useChat(options: UseChatOptions): UseChat {
     openSession,
     sessions,
     isLoadingSessions,
+    sessionsError,
     loadSessions,
   }
 }

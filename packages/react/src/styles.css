@@ -185,6 +185,19 @@
   color: var(--melony-muted-foreground);
 }
 
+.melony-retry {
+  margin-top: 4px;
+  padding: 6px 12px;
+  border: 1px solid var(--melony-border);
+  border-radius: 8px;
+  background: var(--melony-surface);
+  font-size: 13px !important;
+}
+
+.melony-retry:hover {
+  background: var(--melony-muted);
+}
+
 .melony-spinner::after {
   content: "";
   width: 18px;
@@ -627,7 +640,20 @@
 @media (prefers-reduced-motion: reduce) {
   .melony-rise,
   .melony-dots > span:not(.melony-sr-only),
-  .melony-spinner::after {
+  .melony-retry {
+  margin-top: 4px;
+  padding: 6px 12px;
+  border: 1px solid var(--melony-border);
+  border-radius: 8px;
+  background: var(--melony-surface);
+  font-size: 13px !important;
+}
+
+.melony-retry:hover {
+  background: var(--melony-muted);
+}
+
+.melony-spinner::after {
     animation: none;
   }
 }
