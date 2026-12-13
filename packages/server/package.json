@@ -4,16 +4,22 @@
   "description": "Run a hosted agent behind your own server: one key, your users, your tools.",
   "type": "module",
   "exports": {
-    ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" }
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
   },
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "test": "vitest run"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",
-    "@melony/core": "workspace:*"
+    "@melony/core": "workspace:*",
+    "openai": "^7.74.0"
   },
   "peerDependencies": {
     "zod": "^4.0.0"

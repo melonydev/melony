@@ -62,13 +62,24 @@ export type SessionSummary = {
   updatedAt: string
 }
 
-/** A custom tool's definition in the platform's JSON shape, to add to the agent. */
-export type ToolDefinition = {
+/** A custom tool as Claude Managed Agents declares it on the agent. */
+export type AnthropicToolDefinition = {
   type: "custom"
   name: string
   description: string
   input_schema: Record<string, unknown>
 }
+
+/** A function tool as the OpenAI Agents API declares it on the agent. */
+export type OpenAIToolDefinition = {
+  type: "function"
+  name: string
+  description: string
+  parameters: Record<string, unknown>
+}
+
+/** A custom tool's definition in the platform's JSON shape, to add to the agent. */
+export type ToolDefinition = AnthropicToolDefinition | OpenAIToolDefinition
 
 /** Response of `GET {endpoint}/sessions`. */
 export type ListSessionsResponse = { sessions: SessionSummary[] }

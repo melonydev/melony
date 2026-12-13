@@ -32,6 +32,8 @@ export type MelonyOptions<U extends User = User> = {
   environmentId?: string
   /** Optional vault ID, passed when a session is created. Never vault secrets. */
   vaultId?: string
+  /** OpenAI: run sessions in an OpenAI-hosted sandbox. Required for `vaultId` on OpenAI. */
+  useHostedEnvironment?: boolean
   /** Who is asking, from your own auth. Return null to answer 401. */
   user: (request: Request) => U | null | Promise<U | null>
   /** Custom tools this server runs in-process. */
@@ -50,7 +52,7 @@ export type MelonyOptions<U extends User = User> = {
 export type Melony = {
   /** A standard fetch handler. Mount it under any path, e.g. `/api/assistant/*`. */
   handler: () => (request: Request) => Promise<Response>
-  /** Tool definitions in the platform's JSON shape, to add to the agent. */
+  /** Tool definitions in this platform's JSON shape, to add to the agent. */
   toolDefinitions: () => ToolDefinition[]
 }
 
@@ -173,7 +175,7 @@ export function createMelony<U extends User = User>(options: MelonyOptions<U>): 
 
   return {
     handler: () => handle,
-    toolDefinitions: () => toolDefinitions(tools),
+    toolDefinitions: () => toolDefinitions(tools, options.platform),
   }
 }
 
@@ -198,8 +200,10 @@ function createAdapter(options: MelonyOptions<any>, log: Logger): PlatformAdapte
       return createOpenAIAdapter({
         agentId: options.agentId,
         apiKey: options.apiKey,
+        useHostedEnvironment: options.useHostedEnvironment,
         vaultId: options.vaultId,
         baseURL: options.baseURL,
+        log,
       })
     default:
       throw new Error(`createMelony: platform must be "anthropic" or "openai".`)

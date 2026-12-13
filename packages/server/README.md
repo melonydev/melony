@@ -10,21 +10,22 @@ import { createMelony, defineTool, MemorySessionStore } from "@melony/server"
 
 | Option | |
 | --- | --- |
-| `platform` | `"anthropic"` (supported) or `"openai"` (next step) |
+| `platform` | `"anthropic"` or `"openai"` |
 | `agentId`, `apiKey` | Your agent and key on the platform. The key stays on the server. |
 | `environmentId` | Anthropic: required. The environment sessions run in. |
-| `vaultId` | Optional. Passed when a session is created. |
+| `vaultId` | Optional. Passed when a session is created. On OpenAI, only with `useHostedEnvironment`. |
+| `useHostedEnvironment` | OpenAI: run sessions in an OpenAI-hosted sandbox (`environment: { type: "openai_hosted" }`). Off by default. |
 | `user(req)` | Your auth. Return `{ id, ... }` or `null` (401). |
 | `tools` | Custom tools from `defineTool`. |
 | `sessions` | A `SessionStore`. Defaults to `MemorySessionStore` (dev only: lost on restart, one instance). |
 | `expose` | `{ tools?: boolean, reasoning?: boolean }`. Both off: the browser gets replies only. |
 | `log` | `(label, detail) => void`. Defaults to `console.error` with credential redaction. |
 
-Returns `{ handler(), toolDefinitions() }`. `handler()` is a standard `(Request) => Promise<Response>`.
+Returns `{ handler(), toolDefinitions() }`. `handler()` is a standard `(Request) => Promise<Response>`. `toolDefinitions()` prints your tools in this platform's shape.
 
 ## `defineTool({ name, description, input, run })`
 
-`input` is a zod schema. `run(input, { user, sessionId, signal })` may return a string or any JSON value. Throwing sends an error result to the agent; it never crashes the turn. Add the same tool to your agent on the platform (`toolDefinitions(tools)` prints it).
+`input` is a zod schema. `run(input, { user, sessionId, signal })` may return a string or any JSON value. Throwing sends an error result to the agent; it never crashes the turn. Add the same tool to your agent on the platform (`toolDefinitions(tools, platform)` prints it).
 
 ## How the tool loop works (Claude Managed Agents)
 
@@ -34,6 +35,13 @@ Returns `{ handler(), toolDefinitions() }`. `handler()` is a standard `(Request)
 4. The stream continues until the turn ends.
 
 Sessions are created without async tools, so each turn ends with a clear idle. Built-in and MCP tool calls that wait for approval are denied too.
+
+## How the tool loop works (OpenAI Agents API)
+
+1. The SDK opens the session's event stream, then sends the user's message.
+2. When the session emits `agent.session.requires_action`, each `function_call` action runs once: arguments are parsed and validated, `run` is called with your user, and the result goes back as `agent.session.input.tool_result` with the call's `call_id` and `turn_id`.
+3. MCP approval requests are denied, and computer-use requests are cancelled or denied, until approvals land.
+4. The stream continues until the root turn completes.
 
 ## Session stores
 

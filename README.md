@@ -1,6 +1,6 @@
 # Melony SDK
 
-Put the agent you built on Claude Managed Agents (or, next, the OpenAI Agents API) inside your own app. The SDK runs on **your** server: it holds the platform key, streams the agent to a React chat, and runs your custom tools in your own process with your own signed-in user. No MCP server to deploy, no Melony service in between.
+Put the agent you built on Claude Managed Agents or the OpenAI Agents API inside your own app. The SDK runs on **your** server: it holds the platform key, streams the agent to a React chat, and runs your custom tools in your own process with your own signed-in user. No MCP server to deploy, no Melony service in between.
 
 Read [CONSTITUTION.md](./CONSTITUTION.md) before changing the API, UI or data model.
 
@@ -40,9 +40,9 @@ import { z } from "zod"
 
 const melony = createMelony({
   platform: "anthropic",
-  agentId: process.env.MELONY_AGENT_ID!,
+  agentId: process.env.ANTHROPIC_AGENT_ID!,
   apiKey: process.env.ANTHROPIC_API_KEY!,
-  environmentId: process.env.MELONY_ENVIRONMENT_ID!,
+  environmentId: process.env.ANTHROPIC_ENVIRONMENT_ID!,
   user: async (req) => {
     const session = await getSession(req) // your auth
     return session ? { id: session.userId } : null
@@ -69,7 +69,9 @@ import "@melony/react/styles.css"
 <MelonyChat endpoint="/api/assistant" title="Order assistant" />
 ```
 
-Then add each custom tool to the agent on the platform, so the model can call it. `toolDefinitions(tools)` prints the JSON to paste into the agent config. Melony never edits your agent.
+For the OpenAI Agents API, pass `platform: "openai"`, `agentId: process.env.OPENAI_AGENT_ID!` and `apiKey: process.env.OPENAI_API_KEY!` instead (no environment ID; `useHostedEnvironment: true` runs sessions in an OpenAI-hosted sandbox and is required for a vault).
+
+Then add each custom tool to the agent on the platform, so the model can call it. `melony.toolDefinitions()` prints the JSON in that platform's shape (`custom` tools for Claude, `function` tools for OpenAI) to paste into the agent config. Melony never edits your agent.
 
 ## Routes
 
@@ -99,7 +101,8 @@ Run the example against a real agent: see [examples/basic](examples/basic).
 ## Status
 
 - Claude Managed Agents: supported.
-- OpenAI Agents API: next step (the adapter interface is in place).
-- Approvals (`needsApproval`): later. Until then, calls that wait for approval are denied.
+- OpenAI Agents API: supported.
+- Approvals (`needsApproval`): later. Until then, calls that wait for approval are denied on both platforms.
+- Session outputs (files the agent saves): not in the SDK yet.
 - Persistent session store (Firestore) and the Cloud Run template: later, see [templates/cloud-run](templates/cloud-run).
 - Next.js: out of scope for now. The handler is a plain fetch handler, so a route handler can call it, but it is not tested there.

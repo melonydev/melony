@@ -9,8 +9,11 @@ export {
 export { PlatformError, type Expose, type Logger } from "./redact.js"
 export type { CustomToolCall, PlatformAdapter, TurnContext } from "./adapters/types.js"
 export { createAnthropicAdapter, type AnthropicAdapterOptions } from "./adapters/anthropic.js"
+export { createOpenAIAdapter, type OpenAIAdapterOptions } from "./adapters/openai.js"
 export type {
+  AnthropicToolDefinition,
   ListSessionsResponse,
+  OpenAIToolDefinition,
   Message,
   MelonyEvent,
   Platform,

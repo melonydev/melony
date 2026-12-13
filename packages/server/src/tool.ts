@@ -1,5 +1,5 @@
 import { z } from "zod"
-import type { ToolDefinition, User } from "@melony/core"
+import type { AnthropicToolDefinition, OpenAIToolDefinition, Platform, User } from "@melony/core"
 
 /** What a tool's `run` receives besides its input. */
 export type ToolContext<U extends User = User> = {
@@ -37,18 +37,21 @@ export function defineTool<Schema extends z.ZodType, U extends User = User>(tool
 }
 
 /** The platform's JSON shape for each tool, to paste into the agent's config. */
-export function toolDefinitions(tools: readonly Tool<any, any>[]): ToolDefinition[] {
+export function toolDefinitions(tools: readonly Tool<any, any>[], platform: "anthropic"): AnthropicToolDefinition[]
+export function toolDefinitions(tools: readonly Tool<any, any>[], platform: "openai"): OpenAIToolDefinition[]
+export function toolDefinitions(
+  tools: readonly Tool<any, any>[],
+  platform: Platform,
+): (AnthropicToolDefinition | OpenAIToolDefinition)[]
+export function toolDefinitions(tools: readonly Tool<any, any>[], platform: Platform) {
   return tools.map((tool) => {
     const { $schema: _ignored, ...schema } = z.toJSONSchema(tool.input, { io: "input" }) as Record<
       string,
       unknown
     >
-    return {
-      type: "custom",
-      name: tool.name,
-      description: tool.description,
-      input_schema: schema,
-    }
+    return platform === "openai"
+      ? { type: "function", name: tool.name, description: tool.description, parameters: schema }
+      : { type: "custom", name: tool.name, description: tool.description, input_schema: schema }
   })
 }
 

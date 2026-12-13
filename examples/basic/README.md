@@ -4,21 +4,21 @@ An order assistant with two custom tools (`list_my_orders`, `get_order`) that re
 
 ## Run it
 
-1. In the Claude Console, open your agent and add the custom tools this example defines:
-
-   ```bash
-   pnpm --filter basic tools
-   ```
-
-   Paste the printed JSON into the agent's tools.
-
-2. Configure the server:
+1. Configure the server:
 
    ```bash
    cp examples/basic/.env.example examples/basic/.env
    ```
 
-   Fill in `ANTHROPIC_API_KEY`, `MELONY_AGENT_ID` and `MELONY_ENVIRONMENT_ID`.
+   Set `MELONY_PLATFORM` to `anthropic` or `openai`, then fill in that platform's settings:
+   - Claude: `ANTHROPIC_API_KEY`, `ANTHROPIC_AGENT_ID`, `ANTHROPIC_ENVIRONMENT_ID` (optional `ANTHROPIC_VAULT_ID`).
+   - OpenAI: `OPENAI_API_KEY`, `OPENAI_AGENT_ID` (optional `OPENAI_USE_HOSTED_ENVIRONMENT=true` and `OPENAI_VAULT_ID`).
+
+2. Add this example's tools to your agent (Claude Console, or platform.openai.com/agents). This prints them in the shape `MELONY_PLATFORM` needs:
+
+   ```bash
+   pnpm --filter basic tools
+   ```
 
 3. From the repo root:
 
