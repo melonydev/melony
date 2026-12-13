@@ -7,7 +7,7 @@ The Melony SDK lets a business put an agent it already built on a hosted agent p
 - **Melony is an AI agency** ([melony.agency](https://melony.agency)). It designs, builds and runs AI agents for businesses. The SDK is how the agency puts a customer's agent inside the customer's own product, next to the customer's own data and users. The agency's beliefs live in `melony-agency/PHILOSOPHY.md`, its look and voice in `melony-agency/BRAND.md`. This constitution applies them to the SDK. If the two disagree, stop and ask Dato.
 - **A typical customer project** is one assistant inside one app: an in-app agent that answers questions and takes actions for the app's signed-in users, using tools that call the app's own systems. A public agent and an internal agent are always separate agents with separate keys and tools, never one agent with modes.
 - **The customer owns everything.** The platform account, the API key, the agent, its sessions and data, the server the SDK runs on, its tools and the bill are the customer's from day one. The agency only builds and operates them on the customer's behalf. Design every feature so the customer can run it alone. Never design one that assumes the agency stays involved.
-- **No lock-in.** A customer must be able to stop working with the agency and keep running their agent: with this SDK in their own code, with a fork of it, or without Melony at all. That means no licence checks, no phone-home, no Melony-hosted service in the request path, no agency analytics or telemetry, and no data format only Melony can read. Conversations live on the customer's platform account, so leaving Melony loses nothing.
+- **No lock-in.** A customer must be able to stop working with the agency and keep running their agent: with this SDK in their own code, with a fork of it, or without Melony at all. That means no licence checks, no phone-home, no Melony-hosted service in the request path, no agency analytics or telemetry, and no data format only Melony can read. Conversations live on the customer's platform account, so leaving Melony loses nothing. **After handover nothing calls Melony:** the server, the store, the secrets and the website widget all run and are served from the customer's own project and domains, and no code, script tag or setting points at a Melony domain.
 - **Customer data stays in the customer's accounts.** The SDK sends nothing anywhere except to the customer's own platform account. It stores only what it needs to work: the session index (which session belongs to which user), in a store the customer chooses and owns. Never pool, compare or reuse one customer's data, sessions or usage for another customer, for marketing, or for training.
 - **People approve what matters.** An agent must not spend money, change a customer's account or do anything irreversible without a person's approval. Until the SDK has an approval step, calls that wait for approval are denied, and tools that act irreversibly should be designed as "the agent drafts, a person confirms" in the customer's own app. When approvals land, they are shown to the signed-in user and checked on the server, never trusted from the browser.
 - **Honest by default.** The SDK never invents numbers and never hides what it costs: the customer pays the platform directly and sees that bill.
@@ -32,7 +32,17 @@ The Melony SDK lets a business put an agent it already built on a hosted agent p
 
 - **The user is the tenant.** Neither platform has per-user session tenancy, so the SDK keeps one index: session ID → user ID, plus a title and preview for the history list. That index is not the conversation; messages stay on the platform and are read from it.
 - Each user sees and continues only their own sessions. Another user's session is answered with a 404, never a 403, on every route.
-- The default store is in memory, for development. Production uses a store the customer owns (for example Firestore in their own Google Cloud project). No Melony-hosted store, ever.
+- The default store is in memory, for development. Production uses a store the customer owns (for example Firestore in their own Google Cloud project, through `@melony/firestore`). No Melony-hosted store, ever. Store adapters ship as their own packages, so `@melony/server` stays small and depends on no database client.
+
+## Website visitors
+
+- **A named second mode.** Besides signed-in users, a customer may run a website chat for **anonymous visitors** on their own website, through a script-tag widget their own server serves (`createVisitorChat` and `@melony/widget`). It is off unless the customer sets it up, and it is configured in the customer's code or environment, never in a Melony service.
+- **A separate agent.** The website chat uses its own agent, with only the tools strangers may use. The agent's tools are the security boundary: anything it can do, any visitor can ask it to do. The Cloud Run template refuses one agent ID for both modes, and the docs say why.
+- **Visitors are not users.** They get a signed, anonymous visitor token (HMAC, secret from the customer's secret manager), bound to the website origin it was issued for. They see only their own sessions, and their tools receive an anonymous visitor, never a user. No visitor profile is stored: no names, emails or raw IP addresses. IP addresses are kept only as keyed hashes in daily counters.
+- **Allowed origins only.** The chat answers only the website origins the customer lists, with CORS for exactly those. Removing an origin stops its visitors at once.
+- **Replies only, always.** Tool calls, tool results and reasoning are stripped on the server for visitors. Unlike signed-in mode, this cannot be turned on.
+- **The customer pays, so public traffic is capped on the server:** per visitor, per IP and for the whole agent, per UTC day, with defaults that are safe for a small business.
+- **A chat window, not a support desk:** no human hand-off, inbox, lead forms or analytics in the SDK.
 
 ## What the browser sees
 
@@ -49,7 +59,8 @@ The Melony SDK lets a business put an agent it already built on a hosted agent p
 ## Simplicity
 
 - A standard fetch handler `(Request) => Promise<Response>` is the integration surface, so it mounts in any server that speaks the Fetch API. Framework-specific adapters come only when a customer needs one.
-- The React package is calm and small: a chat, a history list and a composer. No analytics, no lead forms, no hand-off inbox.
+- The React package is calm and small: a chat, a history list and a composer. No analytics, no lead forms, no hand-off inbox. The website widget reuses it inside a shadow root, so the host page and the chat never share styles.
+- **The default deployment is the customer's own Cloud Run** (`templates/cloud-run`): config from environment, secrets from Secret Manager, a least-privilege runtime identity, and deploys through Workload Identity Federation with no JSON keys.
 - When two designs both work, pick the smaller one.
 
 ## How to apply this

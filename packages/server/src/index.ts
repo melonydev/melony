@@ -1,4 +1,16 @@
-export { createMelony, type Melony, type MelonyOptions } from "./melony.js"
+export { createMelony, type AgentOptions, type Melony, type MelonyOptions } from "./melony.js"
+export {
+  createVisitorChat,
+  MemoryUsageStore,
+  normalizeOrigin,
+  VISITOR_DEFAULTS,
+  type UsageCounter,
+  type UsageStore,
+  type Visitor,
+  type VisitorChat,
+  type VisitorChatOptions,
+  type VisitorLimits,
+} from "./visitors.js"
 export { defineTool, toolDefinitions, type Tool, type ToolContext, type ToolOutcome } from "./tool.js"
 export {
   MemorySessionStore,

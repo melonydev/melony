@@ -1,0 +1,32 @@
+{
+  "name": "@melony/widget",
+  "version": "0.4.0",
+  "description": "A script-tag chat widget for your website, served from your own server. Talks to createVisitorChat from @melony/server.",
+  "keywords": ["melony", "agents", "ai", "chat", "widget", "embed", "website-chat"],
+  "license": "MIT",
+  "homepage": "https://github.com/melonydev/melony/tree/main/packages/widget#readme",
+  "bugs": { "url": "https://github.com/melonydev/melony/issues" },
+  "repository": { "type": "git", "url": "git+https://github.com/melonydev/melony.git", "directory": "packages/widget" },
+  "type": "module",
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" },
+    "./embed/*": "./dist/embed/*"
+  },
+  "types": "./dist/index.d.ts",
+  "files": ["dist"],
+  "sideEffects": false,
+  "publishConfig": { "access": "public" },
+  "scripts": {
+    "build": "tsc -p tsconfig.json && vite build && node scripts/copy-loader.mjs"
+  },
+  "devDependencies": {
+    "@melony/react": "workspace:^",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "vite": "^8.4.2"
+  }
+}

@@ -22,7 +22,8 @@ import { MemorySessionStore, type SessionRecord, type SessionStore } from "./ses
 import { json, sseResponse } from "./sse.js"
 import { executeTool, type Tool, toolDefinitions } from "./tool.js"
 
-export type MelonyOptions<U extends User = User> = {
+/** Which agent to connect to, and how. Shared by `createMelony` and `createVisitorChat`. */
+export type AgentOptions = {
   platform: Platform
   /** The agent's ID on the platform. Melony connects to it; it never edits it. */
   agentId: string
@@ -34,19 +35,22 @@ export type MelonyOptions<U extends User = User> = {
   vaultId?: string
   /** OpenAI: run sessions in an OpenAI-hosted sandbox. Required for `vaultId` on OpenAI. */
   useHostedEnvironment?: boolean
-  /** Who is asking, from your own auth. Return null to answer 401. */
-  user: (request: Request) => U | null | Promise<U | null>
-  /** Custom tools this server runs in-process. */
-  tools?: Tool<any, U>[]
   /** Which session belongs to which user. Defaults to in-memory. */
   sessions?: SessionStore
-  /** Show tool calls and/or reasoning in the browser. Both off by default. */
-  expose?: Expose
   /** Override the platform's API base URL. */
   baseURL?: string
   log?: Logger
   /** Advanced: bring your own adapter (tests, custom clients). */
   adapter?: PlatformAdapter
+}
+
+export type MelonyOptions<U extends User = User> = AgentOptions & {
+  /** Who is asking, from your own auth. Return null to answer 401. */
+  user: (request: Request) => U | null | Promise<U | null>
+  /** Custom tools this server runs in-process. */
+  tools?: Tool<any, U>[]
+  /** Show tool calls and/or reasoning in the browser. Both off by default. */
+  expose?: Expose
 }
 
 export type Melony = {
@@ -62,15 +66,57 @@ const ROUTE = /\/sessions(?:\/([^/]+)(?:\/(messages|cancel))?)?\/?$/
 export function createMelony<U extends User = User>(options: MelonyOptions<U>): Melony {
   const log = options.log ?? defaultLogger
   const tools = options.tools ?? []
-  const store = options.sessions ?? new MemorySessionStore()
-  const expose = options.expose ?? {}
-  const adapter = options.adapter ?? createAdapter(options, log)
+  checkToolNames(tools)
+  const handle = chatHandler<U>({
+    adapter: options.adapter ?? createAdapter(options, log),
+    store: options.sessions ?? new MemorySessionStore(),
+    tools,
+    expose: options.expose ?? {},
+    log,
+    identify: async (request) => {
+      try {
+        const user = await options.user(request)
+        return user?.id ? user : null
+      } catch (error) {
+        log("user() failed", error instanceof Error ? error.message : String(error))
+        return null
+      }
+    },
+  })
 
+  return {
+    handler: () => handle,
+    toolDefinitions: () => toolDefinitions(tools, options.platform),
+  }
+}
+
+export function checkToolNames(tools: readonly Tool<any, any>[]) {
   const names = new Set<string>()
   for (const tool of tools) {
     if (names.has(tool.name)) throw new Error(`Two tools are named "${tool.name}".`)
     names.add(tool.name)
   }
+}
+
+/** How the shared chat routes find the caller, and what they check before a message. */
+export type ChatCore<U extends User> = {
+  adapter: PlatformAdapter
+  store: SessionStore
+  tools: readonly Tool<any, U>[]
+  expose: Expose
+  log: Logger
+  /** The caller, or null for a 401. */
+  identify: (request: Request) => Promise<U | null>
+  /** Runs before each message is sent. Return a Response (e.g. 429) to refuse it. */
+  beforeMessage?: (user: U, request: Request) => Promise<Response | null>
+  /** Cap on how many sessions the history list returns. */
+  historyLimit?: number
+  unauthorized?: string
+}
+
+/** The session routes both handlers share: list, read, create, continue, cancel. */
+export function chatHandler<U extends User>(core: ChatCore<U>) {
+  const { adapter, store, tools, expose, log } = core
 
   async function* turn(
     user: U,
@@ -116,31 +162,26 @@ export function createMelony<U extends User = User>(options: MelonyOptions<U>): 
     }
   }
 
-  const handle = async (request: Request): Promise<Response> => {
+  return async (request: Request): Promise<Response> => {
     const match = ROUTE.exec(new URL(request.url).pathname)
     if (!match) return json({ error: "Not found" }, 404)
     const [, rawSessionId, action] = match
     const sessionId = rawSessionId ? decodeURIComponent(rawSessionId) : undefined
 
-    let user: U | null
-    try {
-      user = await options.user(request)
-    } catch (error) {
-      log("user() failed", error instanceof Error ? error.message : String(error))
-      user = null
-    }
-    if (!user?.id) return json({ error: "Sign in to chat." }, 401)
-
-    // Every session route checks ownership first. Another user's session is a 404, never a 403.
-    let record: SessionRecord | null = null
-    if (sessionId) {
-      record = await store.get(sessionId)
-      if (!record || record.userId !== user.id) return json({ error: "Chat not found." }, 404)
-    }
+    const user = await core.identify(request)
+    if (!user) return json({ error: core.unauthorized ?? "Sign in to chat." }, 401)
 
     try {
+      // Every session route checks ownership first. Another user's session is a 404, never a 403.
+      let record: SessionRecord | null = null
+      if (sessionId) {
+        record = await store.get(sessionId)
+        if (!record || record.userId !== user.id) return json({ error: "Chat not found." }, 404)
+      }
+
       if (request.method === "GET" && !sessionId) {
-        const sessions = (await store.listByUser(user.id)).map(toSummary)
+        const all = (await store.listByUser(user.id)).map(toSummary)
+        const sessions = core.historyLimit ? all.slice(0, core.historyLimit) : all
         return json({ sessions } satisfies ListSessionsResponse)
       }
 
@@ -161,6 +202,9 @@ export function createMelony<U extends User = User>(options: MelonyOptions<U>): 
         if (!message) return json({ error: "Send a message." }, 400)
         if (message.length > MAX_MESSAGE_LENGTH) return json({ error: "That message is too long." }, 413)
 
+        const refused = await core.beforeMessage?.(user, request)
+        if (refused) return refused
+
         const controller = new AbortController()
         request.signal?.addEventListener("abort", () => controller.abort(), { once: true })
         return sseResponse(turn(user, { sessionId: record?.id, message }, controller.signal), controller)
@@ -172,14 +216,9 @@ export function createMelony<U extends User = User>(options: MelonyOptions<U>): 
       return json({ error: clientSafeError(error) }, 502)
     }
   }
-
-  return {
-    handler: () => handle,
-    toolDefinitions: () => toolDefinitions(tools, options.platform),
-  }
 }
 
-function createAdapter(options: MelonyOptions<any>, log: Logger): PlatformAdapter {
+export function createAdapter(options: AgentOptions, log: Logger): PlatformAdapter {
   if (!options.agentId?.trim()) throw new Error("createMelony: agentId is required.")
   if (!options.apiKey?.trim()) throw new Error("createMelony: apiKey is required.")
 

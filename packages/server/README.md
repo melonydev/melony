@@ -46,3 +46,45 @@ Sessions are created without async tools, so each turn ends with a clear idle. B
 ## Session stores
 
 Implement `SessionStore` (`create`, `get`, `listByUser`, `update`) over a database you own. It holds IDs, a title and a preview, never messages.
+
+`@melony/firestore` has Firestore stores for Cloud Run and other multi-instance servers.
+
+## `createVisitorChat(options)`: website visitors
+
+A second handler, for anonymous visitors on your website, through the [`@melony/widget`](../widget) script tag. Use a **separate agent** with only tools a stranger may use: anything it can do, any visitor can ask it to do.
+
+```ts
+import { createVisitorChat, defineTool } from "@melony/server"
+
+const site = createVisitorChat({
+  platform: "anthropic",
+  agentId: process.env.WEBSITE_AGENT_ID!,
+  apiKey: process.env.ANTHROPIC_API_KEY!,
+  environmentId: process.env.ANTHROPIC_ENVIRONMENT_ID!,
+  origins: ["https://www.example.com"],
+  secret: process.env.VISITOR_TOKEN_SECRET!, // 32+ random characters, from a secret store
+  tools: [openingHours],
+  sessions, // a SessionStore; use a separate collection from signed-in users
+  usage, // a UsageStore shared by all instances, e.g. firestoreUsageStore(db)
+})
+
+app.all("/api/site/*", (c) => site.handler()(c.req.raw))
+```
+
+| Option | |
+| --- | --- |
+| `origins` | Website origins allowed to use the chat. Others get a 403 and no CORS headers. |
+| `secret` | Signs visitor tokens (HMAC-SHA256). At least 32 characters. |
+| `tools` | Tools visitors may cause to run. `run` gets `{ user: { id: "visitor:…", visitor: true } }`. |
+| `limits` | `{ perVisitor, perIp, perAgent }` messages per UTC day. Defaults 30, 60, 300. |
+| `usage` | Where the daily counters live. Defaults to in-memory (one instance only). |
+| `clientIp` | How to read the caller's IP. Defaults to the last `X-Forwarded-For` entry, as Cloud Run sets it. Behind a load balancer, return the entry it appends. |
+
+Routes, under the mount path: `POST …/token` (a new anonymous visitor token for the calling origin), plus the same session routes as `createMelony`, authorized by `Authorization: Bearer <token>`.
+
+What visitors get:
+
+- **Replies only.** Tool calls, tool results and reasoning are stripped on the server, always.
+- **Their own chats only.** A token is bound to the origin it was issued on; another visitor's chat is a 404. Removing an origin stops its tokens at once.
+- **Daily caps** per visitor, per IP (stored only as a keyed hash) and for the whole agent. A refused message never reaches the agent.
+- **Nothing stored about them** beyond their session list and the counters.

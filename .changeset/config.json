@@ -2,9 +2,22 @@
   "$schema": "https://unpkg.com/@changesets/config@4.1.0/schema.json",
   "baseBranch": "main",
   "access": "public",
-  "fixed": [["@melony/core", "@melony/server", "@melony/react"]],
-  "ignore": ["basic"],
-  "privatePackages": { "version": false, "tag": false },
+  "fixed": [
+    [
+      "@melony/core",
+      "@melony/server",
+      "@melony/react",
+      "@melony/firestore",
+      "@melony/widget"
+    ]
+  ],
+  "ignore": [
+    "basic"
+  ],
+  "privatePackages": {
+    "version": false,
+    "tag": false
+  },
   "updateInternalDependencies": "patch",
   "changelog": "@changesets/cli/changelog",
   "commit": false

@@ -1,3 +1,8 @@
 packages:
   - packages/*
   - examples/*
+  - templates/*
+
+# The template depends on @melony/* by version, as a customer copy does; in
+# this repo those resolve to the local packages.
+linkWorkspacePackages: true

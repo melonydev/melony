@@ -1,0 +1,53 @@
+{
+  "name": "@melony/firestore",
+  "version": "0.4.0",
+  "description": "Firestore session and usage stores for @melony/server, for Cloud Run and other multi-instance servers.",
+  "keywords": [
+    "melony",
+    "agents",
+    "ai",
+    "chat",
+    "firestore",
+    "firebase",
+    "cloud-run"
+  ],
+  "license": "MIT",
+  "homepage": "https://github.com/melonydev/melony/tree/main/packages/firestore#readme",
+  "bugs": {
+    "url": "https://github.com/melonydev/melony/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/melonydev/melony.git",
+    "directory": "packages/firestore"
+  },
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "sideEffects": false,
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "tsc -p tsconfig.test.json && vitest run",
+    "test:emulator": "firebase emulators:exec --only firestore --project demo-melony \"vitest run\""
+  },
+  "peerDependencies": {
+    "@melony/server": "workspace:^"
+  },
+  "devDependencies": {
+    "@google-cloud/firestore": "^9.4.1",
+    "@melony/server": "workspace:^",
+    "firebase-admin": "^14.6.0",
+    "vitest": "^5.1.2"
+  }
+}

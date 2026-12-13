@@ -27,9 +27,13 @@ platform ── your agent, your sessions, your key, your bill
 
 | Package | What it is |
 | --- | --- |
-| [`@melony/server`](packages/server) | `createMelony`, `defineTool`, the fetch handler, session stores |
+| [`@melony/server`](packages/server) | `createMelony` (signed-in users), `createVisitorChat` (website visitors), `defineTool`, the fetch handlers |
 | [`@melony/react`](packages/react) | `<MelonyChat />` and the headless `useChat()` hook |
+| [`@melony/widget`](packages/widget) | The website chat: a script tag your own server serves |
+| [`@melony/firestore`](packages/firestore) | Firestore session and usage stores, for Cloud Run |
 | [`@melony/core`](packages/core) | Shared event, message and tool types |
+
+Deploy it all to your own Google Cloud project with [templates/cloud-run](templates/cloud-run).
 
 ## Quick start
 
@@ -104,7 +108,7 @@ Run the example against a real agent: see [examples/basic](examples/basic).
 
 ## Release
 
-`@melony/core`, `@melony/server` and `@melony/react` always release together at one version (a Changesets fixed group).
+All `@melony/*` packages always release together at one version (a Changesets fixed group).
 
 1. With each change to a package, run `pnpm changeset` and commit the file it writes.
 2. On push to `main`, [the release workflow](.github/workflows/release.yml) opens or updates a "Version packages" pull request.
@@ -120,5 +124,7 @@ MIT
 - OpenAI Agents API: supported.
 - Approvals (`needsApproval`): later. Until then, calls that wait for approval are denied on both platforms.
 - Session outputs (files the agent saves): not in the SDK yet.
-- Persistent session store (Firestore) and the Cloud Run template: later, see [templates/cloud-run](templates/cloud-run).
+- Website visitors (`createVisitorChat` + `@melony/widget`): supported.
+- Firestore stores and the Cloud Run template: supported. The real deploy has not been run end to end yet.
+- Postgres store: not yet. The `SessionStore` and `UsageStore` interfaces are small, so it is a short package when a customer needs it.
 - Next.js: out of scope for now. The handler is a plain fetch handler, so a route handler can call it, but it is not tested there.
