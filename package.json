@@ -9,8 +9,7 @@
     "lint": "oxlint",
     "dev": "pnpm --filter basic dev",
     "changeset": "changeset",
-    "version-packages": "changeset version && pnpm install --lockfile-only",
-    "release": "changeset publish"
+    "release": "bash scripts/release.sh"
   },
   "devDependencies": {
     "@changesets/cli": "^3.2.0",

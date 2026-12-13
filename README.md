@@ -111,8 +111,11 @@ Run the example against a real agent: see [examples/basic](examples/basic).
 All `@melony/*` packages always release together at one version (a Changesets fixed group).
 
 1. With each change to a package, run `pnpm changeset` and commit the file it writes.
-2. On push to `main`, [the release workflow](.github/workflows/release.yml) opens or updates a "Version packages" pull request.
-3. Merging that pull request publishes to npm through npm trusted publishing (OIDC). There is no npm token in the repo.
+2. To release, run `pnpm release` on an up-to-date `main` while signed in to npm (`npm login`). [The script](scripts/release.sh) applies the changesets, builds, lints and tests, commits `Release vX.Y.Z`, publishes every package (npm asks you to confirm in the browser), tags and pushes.
+
+If a publish fails halfway, run `pnpm release` again: it skips versions already on npm.
+
+[The CI workflow](.github/workflows/ci.yml) only builds, lints and tests. It does not publish.
 
 ## License
 
