@@ -1,0 +1,16 @@
+# @melony/firestore
+
+## 0.5.0
+
+### Minor Changes
+
+- bf0c76d: Website visitors and your own Cloud Run.
+  
+  - `@melony/server`: `createVisitorChat` runs a website chat for anonymous visitors, with signed visitor tokens bound to allowed origins, CORS for those origins only, per-visitor, per-IP and per-agent daily caps, and replies only (tool calls, results and reasoning are always stripped).
+  - `@melony/firestore` (new): Firestore session and usage stores, for Cloud Run and other multi-instance servers.
+  - `@melony/widget` (new): the script-tag website chat, served from your own server at `/embed/v1.js`.
+
+### Patch Changes
+
+- Updated dependencies [bf0c76d]
+  - @melony/server@0.5.0
