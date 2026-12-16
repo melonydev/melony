@@ -33,7 +33,7 @@ platform ── your agent, your sessions, your key, your bill
 | [`@melony/firestore`](packages/firestore) | Firestore session and usage stores, for Cloud Run |
 | [`@melony/core`](packages/core) | Shared event, message and tool types |
 
-Deploy it all to your own Google Cloud project with [templates/cloud-run](templates/cloud-run).
+Deploy an agent to your own Google Cloud project with [templates/cloud-run](templates/cloud-run): one agent per service, for signed-in users or for website visitors.
 
 ## Quick start
 

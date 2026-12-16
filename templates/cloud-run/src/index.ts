@@ -10,7 +10,7 @@ import { Hono } from "hono"
 import { cors } from "hono/cors"
 import { signedInUser } from "./auth.ts"
 import { loadConfig } from "./config.ts"
-import { appTools, websiteTools } from "./tools.ts"
+import { tools } from "./tools.ts"
 
 const config = loadConfig()
 
@@ -23,32 +23,28 @@ const app = new Hono()
 
 app.get("/health", (c) => c.text("ok"))
 
-// ── In-app assistant: your signed-in users ──────────────────────────────────
-if (config.app) {
-  const { origins, ...agent } = config.app
+if (config.mode === "app") {
+  // ── Your app's signed-in users, through your auth ─────────────────────────
   const assistant = createMelony({
-    ...agent,
+    ...config.agent,
     user: signedInUser(firebase, config.devUser),
-    tools: appTools,
+    tools,
     sessions: db ? firestoreSessionStore(db, { collection: "melony_sessions" }) : new MemorySessionStore(),
   })
   const handler = assistant.handler()
   // Your app's own origins, if it runs on another domain than this service.
-  if (origins.length) {
-    app.use("/api/assistant/*", cors({ origin: origins, allowHeaders: ["authorization", "content-type"], maxAge: 600 }))
+  if (config.origins.length) {
+    app.use("/api/assistant/*", cors({ origin: config.origins, allowHeaders: ["authorization", "content-type"], maxAge: 600 }))
   }
   app.all("/api/assistant/*", (c) => handler(c.req.raw))
-}
-
-// ── Website chat: anonymous visitors on your allowed origins ────────────────
-if (config.website) {
-  const { origins, secret, limits, ...agent } = config.website
+} else {
+  // ── Anonymous visitors on your allowed website origins ────────────────────
   const site = createVisitorChat({
-    ...agent,
-    origins,
-    secret,
-    limits,
-    tools: websiteTools,
+    ...config.agent,
+    origins: config.origins,
+    secret: config.visitors!.secret,
+    limits: config.visitors!.limits,
+    tools,
     sessions: db
       ? firestoreSessionStore(db, { collection: "melony_visitor_sessions" })
       : new MemorySessionStore(),
@@ -66,12 +62,12 @@ const WIDGET_FILES: Record<string, string> = {
 }
 app.get("/embed/*", async (c) => {
   const cacheControl = WIDGET_FILES[c.req.path]
-  if (!cacheControl || !config.website) return c.notFound()
+  if (!cacheControl || config.mode !== "website") return c.notFound()
   const body = await readFile(join(widgetDir, c.req.path))
   return c.body(body, 200, { "content-type": "text/javascript; charset=utf-8", "cache-control": cacheControl })
 })
 
 serve({ fetch: app.fetch, port: config.port }, () => {
-  const parts = [config.app && "in-app assistant", config.website && "website chat"].filter(Boolean)
-  console.log(`Melony on :${config.port} (${parts.join(" + ")}, ${config.store} store)`)
+  const mode = config.mode === "app" ? "signed-in users" : "website visitors"
+  console.log(`Melony on :${config.port} (${mode}, ${config.store} store)`)
 })

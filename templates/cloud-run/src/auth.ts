@@ -4,7 +4,7 @@ import { getAuth } from "firebase-admin/auth"
 // ────────────────────────────────────────────────────────────────────────────
 //  YOUR AUTH GOES HERE
 //
-//  `signedInUser` decides who is talking to the in-app assistant. Tools get the
+//  In app mode (MELONY_MODE=app), `signedInUser` decides who is talking. Tools get the
 //  user it returns, so they act only as that person. Return null to refuse
 //  (401).
 //
@@ -13,8 +13,8 @@ import { getAuth } from "firebase-admin/auth"
 //  Using other auth? Replace the body: verify your JWT or session cookie, then
 //  return { id: "<stable user id>", ...anything your tools need }.
 //
-//  Website visitors never come through here. They are anonymous and handled by
-//  createVisitorChat in index.ts.
+//  In website mode nobody comes through here: visitors are anonymous and
+//  handled by createVisitorChat in index.ts.
 // ────────────────────────────────────────────────────────────────────────────
 
 export type AppUser = { id: string; email?: string }
