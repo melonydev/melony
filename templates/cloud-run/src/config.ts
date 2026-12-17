@@ -3,24 +3,25 @@ import type { AgentOptions, VisitorLimits } from "@melony/server"
 // Every setting comes from the environment. On Cloud Run, plain settings come
 // from env.yaml and the secrets from Secret Manager (see scripts/setup.sh).
 //
-// One service runs one agent in one mode:
-//  - "app":     your app's signed-in users, through your auth (src/auth.ts).
-//  - "website": anonymous visitors on your website, through the script-tag widget.
-// Need both? Deploy this template twice. Two agents, two keys, two services.
+// One service runs one agent for one kind of caller (MELONY_AUTH):
+//  - "users":    your signed-in users, through your auth (src/auth.ts).
+//  - "visitors": anonymous visitors on your website, capped per day.
+// Both use the same widget and API. Need both? Deploy this template twice:
+// two agents, two keys, two services.
 
 export type Config = {
   port: number
   onCloudRun: boolean
   agent: AgentOptions
   /** Signed-in users, or anonymous website visitors. */
-  mode: "app" | "website"
-  /** App: origins allowed to call the API (CORS). Website: the sites the chat may run on. */
+  auth: "users" | "visitors"
+  /** The sites the chat may run on (CORS). Required for visitors. */
   origins: string[]
-  /** Website mode only. */
+  /** Visitors only. */
   visitors: { secret: string; limits: VisitorLimits } | null
   /** "firestore" on Cloud Run; "memory" for local runs without Firestore. */
   store: "firestore" | "memory"
-  /** Local development, app mode only: treat every request as this user. Ignored on Cloud Run. */
+  /** Local development, users only: treat every request as this user. Ignored on Cloud Run. */
   devUser: string | undefined
 }
 
@@ -37,9 +38,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   }
   const onCloudRun = Boolean(env.K_SERVICE)
 
-  const mode = value("MELONY_MODE")
-  if (mode !== "app" && mode !== "website") {
-    fail(`MELONY_MODE must be "app" (signed-in users) or "website" (anonymous visitors).`)
+  const auth = value("MELONY_AUTH")
+  if (auth !== "users" && auth !== "visitors") {
+    fail(`MELONY_AUTH must be "users" (signed in, through src/auth.ts) or "visitors" (anonymous).`)
   }
 
   const platform = value("MELONY_PLATFORM") ?? "anthropic"
@@ -67,7 +68,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
         }
 
   const origins = list("ORIGINS")
-  if (mode === "website" && origins.length === 0) fail("Set ORIGINS: the website origins the chat may run on.")
+  if (auth === "visitors" && origins.length === 0) fail("Set ORIGINS: the website origins the chat may run on.")
 
   const store = value("SESSION_STORE") ?? (onCloudRun ? "firestore" : "memory")
   if (store !== "firestore" && store !== "memory") fail(`SESSION_STORE must be "firestore" or "memory".`)
@@ -77,10 +78,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     port: Number(env.PORT ?? 8080),
     onCloudRun,
     agent,
-    mode,
+    auth,
     origins,
     visitors:
-      mode === "website"
+      auth === "visitors"
         ? {
             secret: required("VISITOR_TOKEN_SECRET"),
             limits: {
@@ -91,7 +92,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
           }
         : null,
     store,
-    devUser: onCloudRun || mode !== "app" ? undefined : value("DEV_USER"),
+    devUser: onCloudRun || auth !== "users" ? undefined : value("DEV_USER"),
   }
 }
 

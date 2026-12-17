@@ -62,7 +62,7 @@ function setup(
     platform: "openai",
     agentId: "agent_1",
     apiKey: "sk-test",
-    user: () => alice,
+    auth: () => alice,
     tools: [lookupOrder],
     expose: options.expose,
     adapter: createOpenAIAdapter({ agentId: "agent_1", apiKey: "sk-test", client: fake.client, log: () => {} }),

@@ -22,7 +22,7 @@ import { MemorySessionStore, type SessionRecord, type SessionStore } from "./ses
 import { json, sseResponse } from "./sse.js"
 import { executeTool, type Tool, toolDefinitions } from "./tool.js"
 
-/** Which agent to connect to, and how. Shared by `createMelony` and `createVisitorChat`. */
+/** Which agent to connect to, and how. */
 export type AgentOptions = {
   platform: Platform
   /** The agent's ID on the platform. Melony connects to it; it never edits it. */
@@ -44,12 +44,41 @@ export type AgentOptions = {
   adapter?: PlatformAdapter
 }
 
+/**
+ * How the server knows who is asking. The only thing that differs between an
+ * app's signed-in users and a website's anonymous visitors.
+ *
+ * Usually a function: verify the request's token or cookie with your own auth
+ * and return the user, or null to answer 401. For anonymous website visitors,
+ * use `visitors({...})`.
+ */
+export type Auth<U extends User = User> = UserFunction<U> | AuthProvider<U>
+
+export type UserFunction<U extends User> = (request: Request) => U | null | Promise<U | null>
+
+/** The full form of `auth`, for callers that need more than an identity check. */
+export type AuthProvider<U extends User = User> = {
+  /** Who is asking, or null for a 401. */
+  user: UserFunction<U>
+  /** Runs around every request: origin checks, CORS headers, extra routes such as a token. */
+  handle?: (request: Request, next: (request: Request) => Promise<Response>) => Promise<Response>
+  /**
+   * Runs before each message is sent. Return a Response (e.g. 429) to refuse it.
+   * (Method syntax, so a provider for one kind of user fits `Auth` of a wider one.)
+   */
+  beforeMessage?(user: U, request: Request, agent: { agentId: string }): Promise<Response | null>
+  /** Anonymous callers: replies only (`expose` is ignored) and a shorter history list. */
+  anonymous?: boolean
+  /** The 401 message. */
+  unauthorized?: string
+}
+
 export type MelonyOptions<U extends User = User> = AgentOptions & {
-  /** Who is asking, from your own auth. Return null to answer 401. */
-  user: (request: Request) => U | null | Promise<U | null>
-  /** Custom tools this server runs in-process. */
+  /** Who is asking: your own auth as a function, or `visitors({...})` for anonymous website visitors. */
+  auth: Auth<U>
+  /** Custom tools this server runs in-process. They receive the user `auth` returned. */
   tools?: Tool<any, U>[]
-  /** Show tool calls and/or reasoning in the browser. Both off by default. */
+  /** Show tool calls and/or reasoning in the browser. Both off by default, and always off for anonymous callers. */
   expose?: Expose
 }
 
@@ -61,31 +90,41 @@ export type Melony = {
 }
 
 const MAX_MESSAGE_LENGTH = 32_000
+const ANONYMOUS_HISTORY_LIMIT = 20
 const ROUTE = /\/sessions(?:\/([^/]+)(?:\/(messages|cancel))?)?\/?$/
 
 export function createMelony<U extends User = User>(options: MelonyOptions<U>): Melony {
   const log = options.log ?? defaultLogger
   const tools = options.tools ?? []
   checkToolNames(tools)
+  if (!options.auth) throw new Error("createMelony: auth is required: who is asking?")
+  const auth: AuthProvider<U> = typeof options.auth === "function" ? { user: options.auth } : options.auth
+  const agent = { agentId: options.agentId }
+
   const handle = chatHandler<U>({
     adapter: options.adapter ?? createAdapter(options, log),
     store: options.sessions ?? new MemorySessionStore(),
     tools,
-    expose: options.expose ?? {},
+    // Anonymous callers see replies only. Not configurable.
+    expose: auth.anonymous ? {} : (options.expose ?? {}),
     log,
+    historyLimit: auth.anonymous ? ANONYMOUS_HISTORY_LIMIT : undefined,
+    unauthorized: auth.unauthorized,
     identify: async (request) => {
       try {
-        const user = await options.user(request)
+        const user = await auth.user(request)
         return user?.id ? user : null
       } catch (error) {
-        log("user() failed", error instanceof Error ? error.message : String(error))
+        log("auth failed", error instanceof Error ? error.message : String(error))
         return null
       }
     },
+    beforeMessage: auth.beforeMessage && ((user, request) => auth.beforeMessage!(user, request, agent)),
   })
+  const handler = auth.handle ? (request: Request) => auth.handle!(request, handle) : handle
 
   return {
-    handler: () => handle,
+    handler: () => handler,
     toolDefinitions: () => toolDefinitions(tools, options.platform),
   }
 }
@@ -98,7 +137,7 @@ export function checkToolNames(tools: readonly Tool<any, any>[]) {
   }
 }
 
-/** How the shared chat routes find the caller, and what they check before a message. */
+/** How the chat routes find the caller, and what they check before a message. */
 export type ChatCore<U extends User> = {
   adapter: PlatformAdapter
   store: SessionStore
@@ -114,7 +153,7 @@ export type ChatCore<U extends User> = {
   unauthorized?: string
 }
 
-/** The session routes both handlers share: list, read, create, continue, cancel. */
+/** The session routes: list, read, create, continue, cancel. */
 export function chatHandler<U extends User>(core: ChatCore<U>) {
   const { adapter, store, tools, expose, log } = core
 

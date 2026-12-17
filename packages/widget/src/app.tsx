@@ -7,6 +7,10 @@ import { createRoot } from "react-dom/client"
 
 type MountConfig = {
   endpoint: string
+  /** Signed-in users: returns a token from the page's own login. */
+  getToken?: () => string | Promise<string>
+  /** Signed-in users: a URL on the page's own site that answers POST with { token }. */
+  tokenUrl?: string
   title: string
   subtitle?: string
   dark: boolean
@@ -23,16 +27,17 @@ export function mount(config: MountConfig) {
   container.className = config.dark ? "melony-widget dark" : "melony-widget"
   config.panel.replaceChildren(container)
 
-  const visitor = visitorSession(config.endpoint)
+  const getToken = config.getToken ?? (config.tokenUrl ? tokenFromUrl(config.tokenUrl) : undefined)
+  const caller = getToken ? userSession(config.endpoint, getToken) : visitorSession(config.endpoint)
   createRoot(container).render(
     <MelonyChat
       endpoint={config.endpoint}
-      fetch={visitor.fetch}
+      fetch={caller.fetch}
       credentials="omit"
       title={config.title}
       subtitle={config.subtitle || undefined}
-      initialSessionId={visitor.lastSession()}
-      onSessionChange={visitor.rememberSession}
+      initialSessionId={caller.lastSession()}
+      onSessionChange={caller.rememberSession}
     />,
   )
 }
@@ -43,6 +48,56 @@ const PANEL_CSS = `
 `
 
 /**
+ * A signed-in user. The token comes from the page's own login and stays in
+ * memory only. A 401 (expired token) asks for a fresh one, once. The last chat
+ * is kept for this tab only, so the next person on a shared computer never
+ * opens it.
+ */
+function userSession(endpoint: string, getToken: () => string | Promise<string>) {
+  const sessionKey = `melony:session:${endpoint}`
+  let token: string | undefined
+  let pending: Promise<string> | null = null
+
+  const freshToken = () => {
+    pending ??= Promise.resolve()
+      .then(getToken)
+      .then((value) => {
+        if (!value) throw new Error(SIGN_IN)
+        token = value
+        return value
+      })
+      .finally(() => {
+        pending = null
+      })
+    return pending
+  }
+
+  const send = async (input: RequestInfo | URL, init?: RequestInit) => {
+    const response = await withToken(input, init, token ?? (await freshToken()))
+    if (response.status !== 401) return response
+    return withToken(input, init, await freshToken())
+  }
+
+  return {
+    fetch: friendlyErrors(send),
+    lastSession: () => read(tabStorage, sessionKey),
+    rememberSession: (sessionId: string | undefined) => write(tabStorage, sessionKey, sessionId),
+  }
+}
+
+/** A token from a URL on the page's own site, which gets the site's cookies. */
+function tokenFromUrl(url: string) {
+  return async () => {
+    const response = await fetch(url, { method: "POST", credentials: "same-origin", cache: "no-store" })
+    if (response.status === 401 || response.status === 403) throw new Error(SIGN_IN)
+    if (!response.ok) throw new Error(await errorText(response))
+    const { token } = (await response.json()) as { token?: string }
+    if (!token) throw new Error(SIGN_IN)
+    return token
+  }
+}
+
+/**
  * The anonymous visitor's token and last chat, kept in this website's
  * localStorage. A 401 (expired or revoked token) gets a fresh token, once.
  */
@@ -51,23 +106,7 @@ function visitorSession(endpoint: string) {
   const sessionKey = `melony:session:${endpoint}`
   let pending: Promise<string> | null = null
 
-  const read = (key: string) => {
-    try {
-      return localStorage.getItem(key) || undefined
-    } catch {
-      return undefined
-    }
-  }
-  const write = (key: string, value: string | undefined) => {
-    try {
-      if (value) localStorage.setItem(key, value)
-      else localStorage.removeItem(key)
-    } catch {
-      // Storage can be blocked; the chat still works for this page view.
-    }
-  }
-
-  let memoryToken = read(tokenKey)
+  let memoryToken = read(siteStorage, tokenKey)
 
   const freshToken = () => {
     pending ??= (async () => {
@@ -75,7 +114,7 @@ function visitorSession(endpoint: string) {
       if (!response.ok) throw new Error(await errorText(response))
       const { token } = (await response.json()) as { token: string }
       memoryToken = token
-      write(tokenKey, token)
+      write(siteStorage, tokenKey, token)
       return token
     })().finally(() => {
       pending = null
@@ -83,39 +122,64 @@ function visitorSession(endpoint: string) {
     return pending
   }
 
-  const withToken = async (input: RequestInfo | URL, init: RequestInit | undefined, token: string) => {
-    const headers = new Headers(init?.headers)
-    headers.set("authorization", `Bearer ${token}`)
-    return fetch(input, { ...init, headers, credentials: "omit" })
-  }
-
   const send = async (input: RequestInfo | URL, init?: RequestInit) => {
     const token = memoryToken ?? (await freshToken())
     const response = await withToken(input, init, token)
     if (response.status !== 401) return response
     // Expired or revoked: start over as a new visitor. Old chats belong to the old token.
-    write(sessionKey, undefined)
+    write(siteStorage, sessionKey, undefined)
     return withToken(input, init, await freshToken())
   }
 
   return {
-    async fetch(input: RequestInfo | URL, init?: RequestInit) {
-      try {
-        return await send(input, init)
-      } catch (error) {
-        if (error instanceof DOMException && error.name === "AbortError") throw error
-        // A site that isn't allowed gets no CORS headers, so the browser reports only a
-        // network error. Offline looks the same.
-        if (error instanceof TypeError) throw new Error(UNREACHABLE)
-        throw error
-      }
-    },
-    lastSession: () => read(sessionKey),
-    rememberSession: (sessionId: string | undefined) => write(sessionKey, sessionId),
+    fetch: friendlyErrors(send),
+    lastSession: () => read(siteStorage, sessionKey),
+    rememberSession: (sessionId: string | undefined) => write(siteStorage, sessionKey, sessionId),
   }
 }
 
 const UNREACHABLE = "This chat isn’t available on this website right now."
+const SIGN_IN = "Sign in to chat."
+
+function withToken(input: RequestInfo | URL, init: RequestInit | undefined, token: string) {
+  const headers = new Headers(init?.headers)
+  headers.set("authorization", `Bearer ${token}`)
+  return fetch(input, { ...init, headers, credentials: "omit" })
+}
+
+function friendlyErrors(send: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>) {
+  return async (input: RequestInfo | URL, init?: RequestInit) => {
+    try {
+      return await send(input, init)
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") throw error
+      // A site that isn't allowed gets no CORS headers, so the browser reports only a
+      // network error. Offline looks the same.
+      if (error instanceof TypeError) throw new Error(UNREACHABLE)
+      throw error
+    }
+  }
+}
+
+function read(storage: () => Storage, key: string) {
+  try {
+    return storage().getItem(key) || undefined
+  } catch {
+    return undefined
+  }
+}
+
+function write(storage: () => Storage, key: string, value: string | undefined) {
+  try {
+    if (value) storage().setItem(key, value)
+    else storage().removeItem(key)
+  } catch {
+    // Storage can be blocked; the chat still works for this page view.
+  }
+}
+
+const siteStorage = () => window.localStorage
+const tabStorage = () => window.sessionStorage
 
 async function errorText(response: Response) {
   try {

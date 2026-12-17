@@ -23,7 +23,7 @@ The Melony SDK lets a business put an agent it already built on a hosted agent p
 ## Tools
 
 - **The SDK runs the customer's custom tools in the customer's own process.** This is the SDK's reason to exist: an in-app agent can act on the customer's systems as the signed-in user, without the customer deploying an MCP server. A tool is a name, a description, an input schema and a `run(input, { user })` function in the customer's code.
-- **Identity comes from the customer's auth, never from the model.** Every tool call receives the user the customer's `user(request)` function returned for that request. The model cannot choose, change or impersonate the user. Tools must scope every read and write to that user, exactly like any other endpoint in the customer's app.
+- **Identity comes from the customer's auth, never from the model.** Every tool call receives the user the customer's `auth(request)` function returned for that request. The model cannot choose, change or impersonate the user. Tools must scope every read and write to that user, exactly like any other endpoint in the customer's app.
 - **Input is validated before a tool runs.** Invalid input, unknown tools and thrown errors become error results for the agent. They never crash the server or reach the browser.
 - **Tool definitions live on the platform too.** The agent must declare each custom tool for the model to call it. The SDK prints the definitions (`toolDefinitions()`) for the customer to add to their agent; it never edits the agent itself.
 - **Built-in and MCP tools stay on the platform.** The SDK does not sit in the path of platform-run tools. It runs only custom tools whose calls the platform hands back.
@@ -36,8 +36,9 @@ The Melony SDK lets a business put an agent it already built on a hosted agent p
 
 ## Website visitors
 
-- **A named second mode.** Besides signed-in users, a customer may run a website chat for **anonymous visitors** on their own website, through a script-tag widget their own server serves (`createVisitorChat` and `@melony/widget`). It is off unless the customer sets it up, and it is configured in the customer's code or environment, never in a Melony service.
-- **A separate agent.** The website chat uses its own agent, with only the tools strangers may use. The agent's tools are the security boundary: anything it can do, any visitor can ask it to do. The Cloud Run template runs one agent in one mode per service, so a customer who needs both deploys it twice, and the docs say why.
+- **One SDK, two kinds of caller.** There is one handler (`createMelony`) and one widget. The only difference between signed-in users and **anonymous visitors** is `auth`: the customer's own auth, or `visitors(...)`. Visitor chat is off unless the customer sets it up, and it is configured in the customer's code or environment, never in a Melony service.
+- **The widget gets signed-in users' tokens from the customer's login** (`getToken` or a `data-token-url` on the customer's own site), never from Melony. Those tokens stay in memory, never in browser storage.
+- **A separate agent.** The website chat uses its own agent, with only the tools strangers may use. The agent's tools are the security boundary: anything it can do, any visitor can ask it to do. The Cloud Run template runs one agent for one kind of caller per service, so a customer who needs both deploys it twice, and the docs say why.
 - **Visitors are not users.** They get a signed, anonymous visitor token (HMAC, secret from the customer's secret manager), bound to the website origin it was issued for. They see only their own sessions, and their tools receive an anonymous visitor, never a user. No visitor profile is stored: no names, emails or raw IP addresses. IP addresses are kept only as keyed hashes in daily counters.
 - **Allowed origins only.** The chat answers only the website origins the customer lists, with CORS for exactly those. Removing an origin stops its visitors at once.
 - **Replies only, always.** Tool calls, tool results and reasoning are stripped on the server for visitors. Unlike signed-in mode, this cannot be turned on.
@@ -59,7 +60,7 @@ The Melony SDK lets a business put an agent it already built on a hosted agent p
 ## Simplicity
 
 - A standard fetch handler `(Request) => Promise<Response>` is the integration surface, so it mounts in any server that speaks the Fetch API. Framework-specific adapters come only when a customer needs one.
-- The React package is calm and small: a chat, a history list and a composer. No analytics, no lead forms, no hand-off inbox. The website widget reuses it inside a shadow root, so the host page and the chat never share styles.
+- The React package is calm and small: a chat, a history list and a composer. No analytics, no lead forms, no hand-off inbox. The widget reuses it inside a shadow root, so the host page and the chat never share styles.
 - **The default deployment is the customer's own Cloud Run** (`templates/cloud-run`): config from environment, secrets from Secret Manager, a least-privilege runtime identity, and deploys through Workload Identity Federation with no JSON keys.
 - When two designs both work, pick the smaller one.
 

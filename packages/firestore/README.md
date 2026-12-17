@@ -15,19 +15,20 @@ const db = getFirestore(initializeApp())
 
 createMelony({ ...options, sessions: firestoreSessionStore(db, { collection: "melony_sessions" }) })
 
-createVisitorChat({
+// Anonymous website visitors also need the daily counters.
+createMelony({
   ...options,
-  sessions: firestoreSessionStore(db, { collection: "melony_visitor_sessions" }),
-  usage: firestoreUsageStore(db, { collection: "melony_usage" }),
+  auth: visitors({ origins, secret, usage: firestoreUsageStore(db, { collection: "melony_usage" }) }),
+  sessions: firestoreSessionStore(db, { collection: "melony_sessions" }),
 })
 ```
 
 It takes the Firestore instance you already have, from `firebase-admin` or `@google-cloud/firestore`, and imports neither itself.
 
 - **`firestoreSessionStore(db, { collection })`**: which session belongs to which user, with a title and preview. One document per session. Messages stay on the agent platform. Needs no composite index.
-- **`firestoreUsageStore(db, { collection })`**: the website chat's daily counters, updated in a transaction so every instance shares them. Each document has an `expireAt` field: add a [TTL policy](https://firebase.google.com/docs/firestore/ttl) on it (the Cloud Run template's setup script does) and old counters delete themselves.
+- **`firestoreUsageStore(db, { collection })`**: the visitor chat's daily counters, updated in a transaction so every instance shares them. Each document has an `expireAt` field: add a [TTL policy](https://firebase.google.com/docs/firestore/ttl) on it (the Cloud Run template's setup script does) and old counters delete themselves.
 
-Use separate collections for signed-in users and website visitors.
+Signed-in users and website visitors are separate agents, so they are separate deployments; if they ever share a database, give each its own session collection.
 
 ## Tests
 

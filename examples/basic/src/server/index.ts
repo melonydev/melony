@@ -10,7 +10,7 @@ const melony = createMelony({
   ...config,
   // Replace this with your real auth: read your session cookie or verify your
   // JWT here. This demo trusts a header so you can switch users in the page.
-  user: (request) => {
+  auth: (request) => {
     const id = request.headers.get("x-demo-user")
     return id === "alice" || id === "bob" ? { id } : null
   },

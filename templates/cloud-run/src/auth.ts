@@ -4,17 +4,18 @@ import { getAuth } from "firebase-admin/auth"
 // ────────────────────────────────────────────────────────────────────────────
 //  YOUR AUTH GOES HERE
 //
-//  In app mode (MELONY_MODE=app), `signedInUser` decides who is talking. Tools get the
+//  With MELONY_AUTH=users, `signedInUser` decides who is talking. Tools get the
 //  user it returns, so they act only as that person. Return null to refuse
 //  (401).
 //
-//  The default verifies a Firebase Auth ID token, sent by your app as
-//  `Authorization: Bearer <idToken>` (from `await auth.currentUser.getIdToken()`).
-//  Using other auth? Replace the body: verify your JWT or session cookie, then
-//  return { id: "<stable user id>", ...anything your tools need }.
+//  The widget (or your own app) sends `Authorization: Bearer <token>`, from
+//  window.MelonyChat.getToken or data-token-url. The default verifies a
+//  Firebase Auth ID token (`() => auth.currentUser.getIdToken()` on the page).
+//  Using other auth? Replace the body: verify the JWT your own server signed,
+//  then return { id: "<stable user id>", ...anything your tools need }.
 //
-//  In website mode nobody comes through here: visitors are anonymous and
-//  handled by createVisitorChat in index.ts.
+//  With MELONY_AUTH=visitors nobody comes through here: visitors are
+//  anonymous and handled by visitors() in index.ts.
 // ────────────────────────────────────────────────────────────────────────────
 
 export type AppUser = { id: string; email?: string }

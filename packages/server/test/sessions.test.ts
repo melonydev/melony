@@ -25,7 +25,7 @@ function setup() {
     apiKey: "sk-test",
     environmentId: "env_1",
     // The customer's own auth: here, a header.
-    user: (request) => {
+    auth: (request) => {
       const id = request.headers.get("x-user")
       return id ? { id } : null
     },
@@ -120,5 +120,40 @@ describe("session scoping", () => {
   it("rejects an empty message", async () => {
     const { call } = setup()
     expect((await call("alice", "POST", "/sessions", { message: "  " })).status).toBe(400)
+  })
+})
+
+describe("auth", () => {
+  const agent = { platform: "anthropic" as const, agentId: "agent_1", apiKey: "sk-test", environmentId: "env_1", log: () => {} }
+
+  it("is required", () => {
+    expect(() => createMelony({ ...agent } as never)).toThrow(/auth is required/)
+  })
+
+  it("answers 401 when the customer's auth throws, and never runs a turn", async () => {
+    const handler = createMelony({
+      ...agent,
+      auth: () => {
+        throw new Error("bad token")
+      },
+    }).handler()
+    const response = await handler(new Request("http://localhost/api/assistant/sessions"))
+    expect(response.status).toBe(401)
+  })
+
+  it("lets a provider wrap every request", async () => {
+    const handler = createMelony({
+      ...agent,
+      auth: {
+        user: () => null,
+        handle: async (request, next) => {
+          const response = await next(request)
+          return new Response(response.body, { status: response.status, headers: { "x-wrapped": "yes" } })
+        },
+      },
+    }).handler()
+    const response = await handler(new Request("http://localhost/api/assistant/sessions"))
+    expect(response.status).toBe(401)
+    expect(response.headers.get("x-wrapped")).toBe("yes")
   })
 })

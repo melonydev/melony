@@ -4,10 +4,19 @@
  *   <script src="https://chat.example.com/embed/v1.js" async></script>
  *
  * Served by your own server. It talks only to the server it was loaded from
- * (or data-endpoint), never to a Melony domain.
+ * (or data-endpoint) and, for signed-in users, to your own token URL. Never to
+ * a Melony domain.
+ *
+ * Who is chatting:
+ *   - Anonymous visitors (default): the server hands out a visitor token.
+ *   - Signed-in users: give the widget a way to get a token from your login,
+ *     either data-token-url, or a function set before or after this script:
+ *       window.MelonyChat = { getToken: () => auth.currentUser.getIdToken() }
  *
  * Optional attributes:
- *   data-endpoint  where createVisitorChat is mounted (default: <script origin>/api/site)
+ *   data-endpoint  where createMelony is mounted (default: <script origin>/api/assistant)
+ *   data-token-url signed-in users: a URL on your site that answers POST with
+ *                  { token }, sent with your site's cookies
  *   data-title     shown in the chat header (default: Chat)
  *   data-subtitle  small line under the title
  *   data-theme     light | dark | system   (default: light)
@@ -22,6 +31,8 @@
   "use strict"
 
   if (window.MelonyChat && window.MelonyChat.__loaded) return
+  // Settings the page set before this script ran, such as getToken.
+  var preset = window.MelonyChat || {}
 
   var script = document.currentScript || document.querySelector('script[src*="/embed/v1.js"]')
   if (!script) return
@@ -29,7 +40,8 @@
   var scriptUrl = new URL(script.src, window.location.href)
   var base = scriptUrl.origin
   var appUrl = new URL("v1/app.js", scriptUrl).href
-  var endpoint = (script.getAttribute("data-endpoint") || base + "/api/site").replace(/\/+$/, "")
+  var endpoint = (script.getAttribute("data-endpoint") || base + "/api/assistant").replace(/\/+$/, "")
+  var tokenUrl = script.getAttribute("data-token-url") || ""
   var title = script.getAttribute("data-title") || "Chat"
   var subtitle = script.getAttribute("data-subtitle") || ""
   var theme = script.getAttribute("data-theme") || "light"
@@ -112,7 +124,17 @@
   function mountApp() {
     if (mounted) return
     mounted = true
-    var config = { endpoint: endpoint, title: title, subtitle: subtitle, dark: dark, root: root, panel: panel }
+    var config = {
+      endpoint: endpoint,
+      // Read when a token is needed, so getToken may be set after this script.
+      getToken: api.getToken ? function () { return api.getToken() } : undefined,
+      tokenUrl: tokenUrl ? new URL(tokenUrl, window.location.href).href : undefined,
+      title: title,
+      subtitle: subtitle,
+      dark: dark,
+      root: root,
+      panel: panel,
+    }
     if (window.MelonyWidgetApp) return window.MelonyWidgetApp.mount(config)
     var tag = document.createElement("script")
     tag.src = appUrl
@@ -166,5 +188,6 @@
   if (document.body) mount()
   else document.addEventListener("DOMContentLoaded", mount)
 
-  window.MelonyChat = { open: open, close: close, toggle: toggle, __loaded: true }
+  var api = { open: open, close: close, toggle: toggle, getToken: preset.getToken, __loaded: true }
+  window.MelonyChat = api
 })()

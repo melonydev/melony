@@ -2,7 +2,7 @@ import type { Message, MelonyEvent } from "@melony/core"
 import { describe, expect, it, vi } from "vitest"
 import { z } from "zod"
 import type { PlatformAdapter } from "../src/adapters/types.js"
-import { createVisitorChat, defineTool, type Visitor, type VisitorChatOptions } from "../src/index.js"
+import { createMelony, defineTool, visitors, type Visitor, type VisitorOptions } from "../src/index.js"
 import { readSse } from "./fake-anthropic.js"
 
 const SITE = "https://shop.example.com"
@@ -51,7 +51,7 @@ function fakeAdapter() {
   return adapter
 }
 
-function setup(overrides: Partial<VisitorChatOptions> = {}) {
+function setup({ adapter: customAdapter, expose, ...overrides }: Partial<VisitorOptions> & { adapter?: PlatformAdapter; expose?: { tools?: boolean; reasoning?: boolean } } = {}) {
   const seen: Visitor[] = []
   const storeHours = defineTool({
     name: "store_hours",
@@ -62,18 +62,17 @@ function setup(overrides: Partial<VisitorChatOptions> = {}) {
       return { hours: "9-5", internalNote: "staff only" }
     },
   })
-  const adapter = overrides.adapter ?? fakeAdapter()
-  const chat = createVisitorChat({
+  const adapter = customAdapter ?? fakeAdapter()
+  const chat = createMelony({
     platform: "anthropic",
     agentId: "agent_public",
     apiKey: "sk-test",
     environmentId: "env",
-    origins: [SITE, OTHER_SITE],
-    secret: SECRET,
+    auth: visitors({ origins: [SITE, OTHER_SITE], secret: SECRET, ...overrides }),
     tools: [storeHours],
     adapter,
+    expose,
     log: () => {},
-    ...overrides,
   })
   const handler = chat.handler()
 
@@ -83,7 +82,7 @@ function setup(overrides: Partial<VisitorChatOptions> = {}) {
     if (init.token) headers.set("authorization", `Bearer ${init.token}`)
     headers.set("x-forwarded-for", init.ip ?? "203.0.113.7")
     return handler(
-      new Request(`https://chat.example.com/api/site${path}`, {
+      new Request(`https://chat.example.com/api/assistant${path}`, {
         method: init.method ?? "GET",
         headers,
         body: init.body === undefined ? undefined : JSON.stringify(init.body),
@@ -103,16 +102,15 @@ function setup(overrides: Partial<VisitorChatOptions> = {}) {
   return { call, token, send, seen, adapter, handler }
 }
 
-describe("createVisitorChat: setup", () => {
+describe("visitors: setup", () => {
   it("needs a long secret and at least one valid origin", () => {
-    const base = { platform: "anthropic" as const, agentId: "a", apiKey: "k", environmentId: "e", adapter: fakeAdapter() }
-    expect(() => createVisitorChat({ ...base, origins: [SITE], secret: "short" })).toThrow(/32 characters/)
-    expect(() => createVisitorChat({ ...base, origins: [], secret: SECRET })).toThrow(/origin/)
-    expect(() => createVisitorChat({ ...base, origins: ["http://example.com"], secret: SECRET })).toThrow(/https/)
+    expect(() => visitors({ origins: [SITE], secret: "short" })).toThrow(/32 characters/)
+    expect(() => visitors({ origins: [], secret: SECRET })).toThrow(/origin/)
+    expect(() => visitors({ origins: ["http://example.com"], secret: SECRET })).toThrow(/https/)
   })
 })
 
-describe("createVisitorChat: origin allowlist", () => {
+describe("visitors: origin allowlist", () => {
   it("answers allowed origins with CORS headers, and preflights them", async () => {
     const { call } = setup()
     const preflight = await call("/sessions", { method: "OPTIONS", origin: SITE })
@@ -153,7 +151,7 @@ describe("createVisitorChat: origin allowlist", () => {
   })
 })
 
-describe("createVisitorChat: tokens", () => {
+describe("visitors: tokens", () => {
   it("refuses missing, forged, tampered and expired tokens", async () => {
     const { token, send, call } = setup()
     expect((await call("/sessions", { origin: SITE })).status).toBe(401)
@@ -173,7 +171,7 @@ describe("createVisitorChat: tokens", () => {
   })
 })
 
-describe("createVisitorChat: what visitors see", () => {
+describe("visitors: what visitors see", () => {
   it("streams replies only: no tool calls, tool results or reasoning", async () => {
     const { token, send, seen } = setup()
     const events = await readSse(await send(await token(), "When are you open?"))
@@ -186,6 +184,12 @@ describe("createVisitorChat: what visitors see", () => {
     // The tool ran as an anonymous visitor, not as any user.
     expect(seen).toHaveLength(1)
     expect(seen[0]).toEqual({ id: expect.stringMatching(/^visitor:[A-Za-z0-9_-]{16,}$/), visitor: true })
+  })
+
+  it("stays replies only even when expose asks for tools and reasoning", async () => {
+    const { token, send } = setup({ expose: { tools: true, reasoning: true } })
+    const events = await readSse(await send(await token(), "When are you open?"))
+    expect(events.map((event) => event.type)).toEqual(["session", "status", "text.done", "turn"])
   })
 
   it("strips tools and reasoning when reading a chat back", async () => {
@@ -218,7 +222,7 @@ describe("createVisitorChat: what visitors see", () => {
   })
 })
 
-describe("createVisitorChat: daily caps", () => {
+describe("visitors: daily caps", () => {
   it("caps each visitor", async () => {
     const { token, send } = setup({ limits: { perVisitor: 2, perIp: 100, perAgent: 100 } })
     const tok = await token()

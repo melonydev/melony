@@ -5,10 +5,10 @@ import type { AppUser } from "./auth.ts"
 // Custom tools run here, in your server, with your access. Add each one to the
 // agent on the platform too (`npm run tools` prints the JSON).
 //
-// Who `user` is depends on MELONY_MODE:
-//  - app:     the signed-in user your auth returned. Scope every read and write to user.id.
-//  - website: an anonymous visitor. Anything a tool here can do, any stranger can
-//             ask for, so keep website tools to public information.
+// Who `user` is depends on MELONY_AUTH:
+//  - users:    the signed-in user src/auth.ts returned. Scope every read and write to it.
+//  - visitors: an anonymous visitor. Anything a tool here can do, any stranger can
+//              ask for, so keep visitor tools to public information.
 type Caller = AppUser | Visitor
 
 export const tools = [

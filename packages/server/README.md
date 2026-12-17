@@ -3,7 +3,7 @@
 Runs a hosted agent behind your own server. See the [repo README](../../README.md) for the overview.
 
 ```ts
-import { createMelony, defineTool, MemorySessionStore } from "@melony/server"
+import { createMelony, defineTool, MemorySessionStore, visitors } from "@melony/server"
 ```
 
 ## `createMelony(options)`
@@ -15,13 +15,28 @@ import { createMelony, defineTool, MemorySessionStore } from "@melony/server"
 | `environmentId` | Anthropic: required. The environment sessions run in. |
 | `vaultId` | Optional. Passed when a session is created. On OpenAI, only with `useHostedEnvironment`. |
 | `useHostedEnvironment` | OpenAI: run sessions in an OpenAI-hosted sandbox (`environment: { type: "openai_hosted" }`). Off by default. |
-| `user(req)` | Your auth. Return `{ id, ... }` or `null` (401). |
+| `auth` | Who is asking. Your own auth as `(req) => { id, ... } \| null` (null answers 401), or `visitors({...})` for anonymous website visitors. |
 | `tools` | Custom tools from `defineTool`. |
 | `sessions` | A `SessionStore`. Defaults to `MemorySessionStore` (dev only: lost on restart, one instance). |
-| `expose` | `{ tools?: boolean, reasoning?: boolean }`. Both off: the browser gets replies only. |
+| `expose` | `{ tools?: boolean, reasoning?: boolean }`. Both off: the browser gets replies only. Ignored for visitors. |
 | `log` | `(label, detail) => void`. Defaults to `console.error` with credential redaction. |
 
-Returns `{ handler(), toolDefinitions() }`. `handler()` is a standard `(Request) => Promise<Response>`. `toolDefinitions()` prints your tools in this platform's shape.
+Returns `{ handler(), toolDefinitions() }`. `handler()` is a standard `(Request) => Promise<Response>`; mount it at `/api/assistant/*`. `toolDefinitions()` prints your tools in this platform's shape.
+
+### Signed-in users
+
+```ts
+createMelony({
+  ...agent,
+  // Verify the Bearer token from your login (Firebase ID token, or a JWT your server signed).
+  auth: async (request) => verifyToken(request.headers.get("authorization")),
+  tools,
+})
+```
+
+The [widget](../widget) sends the token from `window.MelonyChat.getToken` or `data-token-url`; `<MelonyChat>` from `headers`.
+
+For more than an identity check, `auth` also takes an object: `{ user, handle?, beforeMessage?, anonymous? }`. `handle(request, next)` wraps every request (CORS, extra routes); `beforeMessage` may refuse a message with a Response; `anonymous: true` forces replies only. `visitors()` is built this way.
 
 ## `defineTool({ name, description, input, run })`
 
@@ -49,38 +64,39 @@ Implement `SessionStore` (`create`, `get`, `listByUser`, `update`) over a databa
 
 `@melony/firestore` has Firestore stores for Cloud Run and other multi-instance servers.
 
-## `createVisitorChat(options)`: website visitors
+## `visitors(options)`: anonymous website visitors
 
-A second handler, for anonymous visitors on your website, through the [`@melony/widget`](../widget) script tag. Use a **separate agent** with only tools a stranger may use: anything it can do, any visitor can ask it to do.
+Pass it as `auth` for anonymous visitors on your website, through the [`@melony/widget`](../widget) script tag. Use a **separate agent** with only tools a stranger may use: anything it can do, any visitor can ask it to do. Tools get `{ user: { id: "visitor:…", visitor: true } }`.
 
 ```ts
-import { createVisitorChat, defineTool } from "@melony/server"
+import { createMelony, visitors } from "@melony/server"
 
-const site = createVisitorChat({
+const site = createMelony({
   platform: "anthropic",
-  agentId: process.env.WEBSITE_AGENT_ID!,
+  agentId: process.env.AGENT_ID!,
   apiKey: process.env.ANTHROPIC_API_KEY!,
   environmentId: process.env.ANTHROPIC_ENVIRONMENT_ID!,
-  origins: ["https://www.example.com"],
-  secret: process.env.VISITOR_TOKEN_SECRET!, // 32+ random characters, from a secret store
+  auth: visitors({
+    origins: ["https://www.example.com"],
+    secret: process.env.VISITOR_TOKEN_SECRET!, // 32+ random characters, from a secret store
+    usage, // a UsageStore shared by all instances, e.g. firestoreUsageStore(db)
+  }),
   tools: [openingHours],
-  sessions, // a SessionStore; use a separate collection from signed-in users
-  usage, // a UsageStore shared by all instances, e.g. firestoreUsageStore(db)
+  sessions,
 })
 
-app.all("/api/site/*", (c) => site.handler()(c.req.raw))
+app.all("/api/assistant/*", (c) => site.handler()(c.req.raw))
 ```
 
 | Option | |
 | --- | --- |
 | `origins` | Website origins allowed to use the chat. Others get a 403 and no CORS headers. |
 | `secret` | Signs visitor tokens (HMAC-SHA256). At least 32 characters. |
-| `tools` | Tools visitors may cause to run. `run` gets `{ user: { id: "visitor:…", visitor: true } }`. |
 | `limits` | `{ perVisitor, perIp, perAgent }` messages per UTC day. Defaults 30, 60, 300. |
 | `usage` | Where the daily counters live. Defaults to in-memory (one instance only). |
 | `clientIp` | How to read the caller's IP. Defaults to the last `X-Forwarded-For` entry, as Cloud Run sets it. Behind a load balancer, return the entry it appends. |
 
-Routes, under the mount path: `POST …/token` (a new anonymous visitor token for the calling origin), plus the same session routes as `createMelony`, authorized by `Authorization: Bearer <token>`.
+Adds one route under the mount path: `POST …/token`, a new anonymous visitor token for the calling origin. The session routes are authorized by `Authorization: Bearer <token>`.
 
 What visitors get:
 

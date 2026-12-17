@@ -1,13 +1,11 @@
-import type { ToolDefinition } from "@melony/core"
-import { type AgentOptions, chatHandler, checkToolNames, createAdapter } from "./melony.js"
-import { defaultLogger } from "./redact.js"
-import { MemorySessionStore } from "./sessions.js"
+import type { AuthProvider } from "./melony.js"
 import { json } from "./sse.js"
-import { type Tool, toolDefinitions } from "./tool.js"
 
 // Website visitors: anonymous people on the customer's own website, chatting
 // through the script-tag widget. They are not users of the customer's app and
 // get none of a user's access. See CONSTITUTION.md → Website visitors.
+//
+//   createMelony({ ...agent, auth: visitors({ origins, secret }), tools })
 
 /** The caller a visitor tool sees. Anonymous: an ID from a signed token, nothing else. */
 export type Visitor = { id: string; visitor: true }
@@ -21,7 +19,7 @@ export type VisitorLimits = {
   perAgent?: number
 }
 
-export type VisitorChatOptions = AgentOptions & {
+export type VisitorOptions = {
   /**
    * Website origins the chat may run on, e.g. ["https://example.com"]. Requests
    * from any other origin are refused, and get no CORS headers.
@@ -29,8 +27,6 @@ export type VisitorChatOptions = AgentOptions & {
   origins: string[]
   /** Signs visitor tokens. At least 32 random characters, from a secret store. */
   secret: string
-  /** Tools anonymous visitors may cause to run. Anything they do, any stranger can ask for. */
-  tools?: Tool<any, Visitor>[]
   limits?: VisitorLimits
   /** Where the daily counters live. Defaults to in-memory (one instance only). */
   usage?: UsageStore
@@ -38,12 +34,6 @@ export type VisitorChatOptions = AgentOptions & {
   clientIp?: (request: Request) => string
   /** For tests. */
   now?: () => Date
-}
-
-export type VisitorChat = {
-  /** A fetch handler. Mount it under any path, e.g. `/api/site/*`. */
-  handler: () => (request: Request) => Promise<Response>
-  toolDefinitions: () => ToolDefinition[]
 }
 
 export type UsageCounter = { key: string; limit: number; message: string }
@@ -71,21 +61,21 @@ export class MemoryUsageStore implements UsageStore {
 
 export const VISITOR_DEFAULTS = { perVisitor: 30, perIp: 60, perAgent: 300 } as const
 const MAX_ORIGINS = 20
-const HISTORY_LIMIT = 20
 const TOKEN_TTL_SECONDS = 30 * 86_400
 const NOT_ENABLED = "This chat isn’t enabled on this website."
 const LIMIT_REACHED = "You’ve reached today’s message limit. Please try again tomorrow."
 const BUSY = "This chat is very busy today. Please try again tomorrow."
 
-export function createVisitorChat(options: VisitorChatOptions): VisitorChat {
-  const log = options.log ?? defaultLogger
-  const tools = options.tools ?? []
-  checkToolNames(tools)
+/**
+ * Anonymous visitors on the listed website origins: a signed visitor token from
+ * `POST <endpoint>/token`, replies only, and daily caps on the server.
+ */
+export function visitors(options: VisitorOptions): AuthProvider<Visitor> {
   if (!options.secret || options.secret.length < 32) {
-    throw new Error("createVisitorChat: secret must be at least 32 characters.")
+    throw new Error("visitors: secret must be at least 32 characters.")
   }
   const origins = parseOrigins(options.origins)
-  if (!origins.length) throw new Error("createVisitorChat: add at least one website origin.")
+  if (!origins.length) throw new Error("visitors: add at least one website origin.")
 
   const limits = { ...VISITOR_DEFAULTS, ...options.limits }
   const usage = options.usage ?? new MemoryUsageStore()
@@ -93,55 +83,45 @@ export function createVisitorChat(options: VisitorChatOptions): VisitorChat {
   const clientIp = options.clientIp ?? lastForwardedFor
   const key = hmacKey(options.secret)
 
-  const chat = chatHandler<Visitor>({
-    adapter: options.adapter ?? createAdapter(options, log),
-    store: options.sessions ?? new MemorySessionStore(),
-    tools,
-    // Visitors see replies only. Not configurable.
-    expose: {},
-    log,
-    historyLimit: HISTORY_LIMIT,
+  return {
+    anonymous: true,
     unauthorized: "Start a new chat.",
-    identify: async (request) => {
+
+    user: async (request) => {
       const origin = requestOrigin(request)
       const claims = await verifyToken(await key, bearer(request), now())
       // A token works only on the site it was issued for, and only while that site is allowed.
       if (!claims || claims.origin !== origin || !origins.includes(claims.origin)) return null
       return { id: `visitor:${claims.sub}`, visitor: true }
     },
-    beforeMessage: async (visitor, request) => {
+
+    beforeMessage: async (visitor, request, { agentId }) => {
       const ipHash = await hmacHex(await key, `ip:${clientIp(request) || "unknown"}`)
       const blocked = await usage.consume(now().toISOString().slice(0, 10), [
-        { key: `a_${options.agentId}`, limit: limits.perAgent, message: BUSY },
+        { key: `a_${agentId}`, limit: limits.perAgent, message: BUSY },
         { key: `ip_${ipHash.slice(0, 32)}`, limit: limits.perIp, message: LIMIT_REACHED },
         { key: `v_${visitor.id.slice("visitor:".length)}`, limit: limits.perVisitor, message: LIMIT_REACHED },
       ])
       return blocked ? json({ error: blocked.message }, 429) : null
     },
-  })
 
-  const handle = async (request: Request): Promise<Response> => {
-    const origin = requestOrigin(request)
-    if (!origin || !origins.includes(origin)) {
-      // No CORS headers: the browser keeps the page from reading even this.
-      return json({ error: NOT_ENABLED }, 403)
-    }
-    const cors = corsHeaders(origin)
+    handle: async (request, next) => {
+      const origin = requestOrigin(request)
+      if (!origin || !origins.includes(origin)) {
+        // No CORS headers: the browser keeps the page from reading even this.
+        return json({ error: NOT_ENABLED }, 403)
+      }
+      const cors = corsHeaders(origin)
 
-    if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors })
+      if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors })
 
-    if (request.method === "POST" && /\/token\/?$/.test(new URL(request.url).pathname)) {
-      const visitorId = randomId()
-      const token = await signToken(await key, { sub: visitorId, origin }, now())
-      return withHeaders(json({ token }), cors)
-    }
+      if (request.method === "POST" && /\/token\/?$/.test(new URL(request.url).pathname)) {
+        const token = await signToken(await key, { sub: randomId(), origin }, now())
+        return withHeaders(json({ token }), cors)
+      }
 
-    return withHeaders(await chat(request), cors)
-  }
-
-  return {
-    handler: () => handle,
-    toolDefinitions: () => toolDefinitions(tools, options.platform),
+      return withHeaders(await next(request), cors)
+    },
   }
 }
 

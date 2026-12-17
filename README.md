@@ -11,14 +11,14 @@ browser ── <MelonyChat endpoint="/api/assistant" />
    │  fetch + SSE (replies only)
    ▼
 your server ── melony.handler()
-   │  user(req) → your auth decides who is asking
+   │  auth(req) → your auth decides who is asking
    │  custom tool calls → run(input, { user }) in this process
    ▼
 platform ── your agent, your sessions, your key, your bill
 ```
 
 - **One key, server-side.** The browser never sees it.
-- **Identity from your auth.** Every tool call gets the user your `user(req)` returned. The model cannot pick a different one.
+- **Identity from your auth.** Every tool call gets the user your `auth(req)` returned. The model cannot pick a different one.
 - **Your tools, your process.** `defineTool` with a zod schema; the SDK validates input, runs it, returns the result and continues the stream.
 - **Each user sees only their own chats.** A small session index (session → user) in a store you own.
 - **Replies only, by default.** Tool calls, tool results and reasoning stay on the server unless you opt in.
@@ -27,13 +27,13 @@ platform ── your agent, your sessions, your key, your bill
 
 | Package | What it is |
 | --- | --- |
-| [`@melony/server`](packages/server) | `createMelony` (signed-in users), `createVisitorChat` (website visitors), `defineTool`, the fetch handlers |
+| [`@melony/server`](packages/server) | `createMelony` with your auth or `visitors()`, `defineTool`, the fetch handler |
 | [`@melony/react`](packages/react) | `<MelonyChat />` and the headless `useChat()` hook |
-| [`@melony/widget`](packages/widget) | The website chat: a script tag your own server serves |
+| [`@melony/widget`](packages/widget) | The chat widget: a script tag your own server serves, for visitors or signed-in users |
 | [`@melony/firestore`](packages/firestore) | Firestore session and usage stores, for Cloud Run |
 | [`@melony/core`](packages/core) | Shared event, message and tool types |
 
-Deploy an agent to your own Google Cloud project with [templates/cloud-run](templates/cloud-run): one agent per service, for signed-in users or for website visitors.
+Deploy an agent to your own Google Cloud project with [templates/cloud-run](templates/cloud-run): one agent per service, for signed-in users or for anonymous website visitors, both through the same widget.
 
 ## Quick start
 
@@ -51,7 +51,7 @@ const melony = createMelony({
   agentId: process.env.ANTHROPIC_AGENT_ID!,
   apiKey: process.env.ANTHROPIC_API_KEY!,
   environmentId: process.env.ANTHROPIC_ENVIRONMENT_ID!,
-  user: async (req) => {
+  auth: async (req) => {
     const session = await getSession(req) // your auth
     return session ? { id: session.userId } : null
   },
@@ -127,7 +127,8 @@ MIT
 - OpenAI Agents API: supported.
 - Approvals (`needsApproval`): later. Until then, calls that wait for approval are denied on both platforms.
 - Session outputs (files the agent saves): not in the SDK yet.
-- Website visitors (`createVisitorChat` + `@melony/widget`): supported.
+- Website visitors (`visitors()` + `@melony/widget`): supported.
+- Signed-in users in the widget (`getToken` or `data-token-url`): supported.
 - Firestore stores and the Cloud Run template: supported. The real deploy has not been run end to end yet.
 - Postgres store: not yet. The `SessionStore` and `UsageStore` interfaces are small, so it is a short package when a customer needs it.
 - Next.js: out of scope for now. The handler is a plain fetch handler, so a route handler can call it, but it is not tested there.

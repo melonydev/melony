@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises"
 import { join } from "node:path"
 import { serve } from "@hono/node-server"
 import { firestoreSessionStore, firestoreUsageStore } from "@melony/firestore"
-import { createMelony, createVisitorChat, MemorySessionStore, MemoryUsageStore } from "@melony/server"
+import { createMelony, MemorySessionStore, MemoryUsageStore, visitors } from "@melony/server"
 import { widgetDir } from "@melony/widget"
 import { initializeApp } from "firebase-admin/app"
 import { getFirestore } from "firebase-admin/firestore"
@@ -23,51 +23,42 @@ const app = new Hono()
 
 app.get("/health", (c) => c.text("ok"))
 
-if (config.mode === "app") {
-  // ── Your app's signed-in users, through your auth ─────────────────────────
-  const assistant = createMelony({
-    ...config.agent,
-    user: signedInUser(firebase, config.devUser),
-    tools,
-    sessions: db ? firestoreSessionStore(db, { collection: "melony_sessions" }) : new MemorySessionStore(),
-  })
-  const handler = assistant.handler()
-  // Your app's own origins, if it runs on another domain than this service.
-  if (config.origins.length) {
-    app.use("/api/assistant/*", cors({ origin: config.origins, allowHeaders: ["authorization", "content-type"], maxAge: 600 }))
-  }
-  app.all("/api/assistant/*", (c) => handler(c.req.raw))
-} else {
-  // ── Anonymous visitors on your allowed website origins ────────────────────
-  const site = createVisitorChat({
-    ...config.agent,
-    origins: config.origins,
-    secret: config.visitors!.secret,
-    limits: config.visitors!.limits,
-    tools,
-    sessions: db
-      ? firestoreSessionStore(db, { collection: "melony_visitor_sessions" })
-      : new MemorySessionStore(),
-    usage: db ? firestoreUsageStore(db, { collection: "melony_usage" }) : new MemoryUsageStore(),
-  })
-  const handler = site.handler()
-  app.all("/api/site/*", (c) => handler(c.req.raw))
+// ── Who is asking: your signed-in users (src/auth.ts), or anonymous visitors ──
+const assistant = createMelony({
+  ...config.agent,
+  auth: config.visitors
+    ? visitors({
+        origins: config.origins,
+        secret: config.visitors.secret,
+        limits: config.visitors.limits,
+        usage: db ? firestoreUsageStore(db, { collection: "melony_usage" }) : new MemoryUsageStore(),
+      })
+    : signedInUser(firebase, config.devUser),
+  tools,
+  sessions: db ? firestoreSessionStore(db, { collection: "melony_sessions" }) : new MemorySessionStore(),
+})
+const handler = assistant.handler()
+// Signed-in users on another domain than this service. (Visitors get CORS from visitors().)
+if (!config.visitors && config.origins.length) {
+  app.use("/api/assistant/*", cors({ origin: config.origins, allowHeaders: ["authorization", "content-type"], maxAge: 600 }))
 }
+app.all("/api/assistant/*", (c) => handler(c.req.raw))
 
 // ── The widget's files, served from this service ────────────────────────────
 //   <script src="https://chat.example.com/embed/v1.js" async></script>
+// Signed-in users also give it a token: data-token-url, or window.MelonyChat.getToken.
 const WIDGET_FILES: Record<string, string> = {
   "/embed/v1.js": "public, max-age=300",
   "/embed/v1/app.js": "public, max-age=3600",
 }
 app.get("/embed/*", async (c) => {
   const cacheControl = WIDGET_FILES[c.req.path]
-  if (!cacheControl || config.mode !== "website") return c.notFound()
+  if (!cacheControl) return c.notFound()
   const body = await readFile(join(widgetDir, c.req.path))
   return c.body(body, 200, { "content-type": "text/javascript; charset=utf-8", "cache-control": cacheControl })
 })
 
 serve({ fetch: app.fetch, port: config.port }, () => {
-  const mode = config.mode === "app" ? "signed-in users" : "website visitors"
-  console.log(`Melony on :${config.port} (${mode}, ${config.store} store)`)
+  const who = config.visitors ? "anonymous visitors" : "signed-in users"
+  console.log(`Melony on :${config.port} (${who}, ${config.store} store)`)
 })

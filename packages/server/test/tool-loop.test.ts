@@ -40,7 +40,7 @@ function setup(
     agentId: "agent_1",
     apiKey: "sk-test",
     environmentId: "env_1",
-    user: () => alice,
+    auth: () => alice,
     tools: [lookupOrder],
     expose: options.expose,
     adapter: createAnthropicAdapter({

@@ -1,21 +1,40 @@
 # @melony/widget
 
-The website chat: a chat button and panel for your website, served by **your own** server. It talks to [`createVisitorChat`](../server#createvisitorchatoptions-website-visitors) on that server and nowhere else: no Melony domain, no third-party script.
+A chat button and panel for your website or app, served by **your own** server. It talks to [`createMelony`](../server) on that server (and, for signed-in users, to your own token URL) and nowhere else: no Melony domain, no third-party script.
 
 ```html
 <script src="https://chat.example.com/embed/v1.js" data-title="Ask us" async></script>
 ```
 
+## Who is chatting
+
+The same widget works for both; the server's `auth` decides who may chat.
+
+- **Anonymous visitors** (default, with `auth: visitors(...)`): the widget gets an anonymous token from the server by itself.
+- **Signed-in users**: give the widget a token from your login. It is sent as `Authorization: Bearer <token>`, and fetched again once when the server answers 401.
+
+```html
+<!-- A login with a token in the browser, such as Firebase Auth. Set it before or after the script. -->
+<script>window.MelonyChat = { getToken: () => auth.currentUser.getIdToken() }</script>
+<script src="https://chat.example.com/embed/v1.js" async></script>
+
+<!-- A login with cookies: a route on your own site that answers POST with { "token": "..." } -->
+<script src="https://chat.example.com/embed/v1.js" data-token-url="/api/assistant-token" async></script>
+```
+
+With `data-token-url`, the request goes to your own site with its cookies, so your route can check its session as usual. Return a short-lived token (a few minutes) that your server's `auth` verifies, with the user's ID and whatever your tools need. Answer 401 when nobody is signed in.
+
 | Attribute | Default | |
 | --- | --- | --- |
-| `data-endpoint` | `<script origin>/api/site` | Where `createVisitorChat` is mounted |
+| `data-endpoint` | `<script origin>/api/assistant` | Where `createMelony` is mounted |
+| `data-token-url` | | Signed-in users: your route that answers POST with `{ token }` |
 | `data-title` | `Chat` | Header title |
 | `data-subtitle` | | Line under the title |
 | `data-theme` | `light` | `light`, `dark` or `system` |
 | `data-position` | `right` | `right` or `left` |
 | `data-color` | `#0f0f11` | Launcher colour |
 
-`window.MelonyChat.open()`, `.close()` and `.toggle()` control it from your page.
+`window.MelonyChat.open()`, `.close()` and `.toggle()` control it from your page. `window.MelonyChat.getToken` may be set at any time before the chat is first opened.
 
 ## Serving the files
 
@@ -39,4 +58,4 @@ app.get("/embed/*", async (c) => {
 
 Or copy `node_modules/@melony/widget/dist/embed` to static hosting (for example Firebase Hosting) and set `data-endpoint` to your server. The `v1` in the path changes only for breaking changes to the script tag.
 
-The visitor's anonymous token and last chat ID are kept in the website's `localStorage`. Nothing else is stored in the browser.
+A visitor's anonymous token and last chat ID are kept in the website's `localStorage`. A signed-in user's token stays in memory, and their last chat ID in `sessionStorage` (this tab only). Nothing else is stored in the browser.

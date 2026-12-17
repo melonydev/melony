@@ -12,10 +12,10 @@ How the Melony agency takes a customer from first call to handover with this SDK
 
 | Need | What we build | Where it runs |
 | --- | --- | --- |
-| Answer website visitors | A **public agent** with only tools a stranger may use, plus `createVisitorChat` and `@melony/widget` | The customer's Cloud Run, on their domain |
-| Assist the app's signed-in users | An **internal agent** with tools that call the customer's systems, plus `createMelony` and `@melony/react` | The customer's backend, or their Cloud Run |
+| Answer website visitors | A **public agent** with only tools a stranger may use, plus `createMelony` with `auth: visitors(...)` and `@melony/widget` | The customer's Cloud Run, on their domain |
+| Assist the app's signed-in users | An **internal agent** with tools that call the customer's systems, plus `createMelony` with the customer's auth, and `@melony/widget` (`getToken` or `data-token-url`) or `@melony/react` | The customer's backend, or their Cloud Run |
 
-- Public and internal agents are always **separate agents** with separate tools, even when one customer needs both. On Cloud Run each is its own deployment of the template (`MELONY_MODE=website` or `app`), with its own repository, project and key.
+- Public and internal agents are always **separate agents** with separate tools, even when one customer needs both. On Cloud Run each is its own deployment of the template (`MELONY_AUTH=visitors` or `users`), with its own repository, project and key.
 - Prefer custom tools (`defineTool`) running in the customer's process over MCP servers. Use MCP only when the same tools must also work outside the SDK, for example in Slack.
 - An agent that only answers from documents needs no custom tools. Use the platform's own knowledge and file features.
 
@@ -38,7 +38,7 @@ Stricter customers can grant narrower IAM roles instead of Editor: Cloud Run Adm
 
 1. **Scope:** one job, how it's done today, and how we'll measure it.
 2. **Agent:** create the agent (and, on Anthropic, its environment) on the customer's platform account. Write the instructions there. The SDK never sets model, prompts or environment configuration.
-3. **Server:** start from [templates/cloud-run](../templates/cloud-run) and set `MELONY_MODE`, or mount `melony.handler()` in their existing Node backend. In app mode, wire `user(req)` to their auth.
+3. **Server:** start from [templates/cloud-run](../templates/cloud-run) and set `MELONY_AUTH`, or mount `melony.handler()` in their existing Node backend. For signed-in users, wire `auth` (`src/auth.ts` in the template) to their login.
 4. **Tools:** write them with `defineTool`. Each tool gets the user's ID from `{ user }`, never from the model's input. Paste the output of `melony.toolDefinitions()` into the agent's config on the platform.
 5. **Approvals:** anything that spends money, changes an account or can't be undone is built as "the agent drafts, a person confirms" in the customer's app.
 6. **Test** on the real cases before launch. Record the numbers before and after.
