@@ -44,7 +44,8 @@ step "Publishing $version to npm"
 pnpm -r publish --access public
 
 step "Tagging and pushing"
-git rev-parse -q --verify "refs/tags/v$version" >/dev/null || git tag "v$version"
+# Annotated, because --follow-tags pushes only annotated tags.
+git rev-parse -q --verify "refs/tags/v$version" >/dev/null || git tag -a "v$version" -m "Release v$version"
 git push --follow-tags
 
 step "Released $version"
