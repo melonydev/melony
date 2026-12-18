@@ -1,5 +1,15 @@
 # @melony/react
 
+## 0.8.0
+
+### Minor Changes
+
+- d5d29d3: Keep the thinking dots visible the whole time the agent is working, including while it runs tools, so the chat no longer looks stopped mid-reply. Bare links in replies now show their file name or host instead of the whole address.
+
+### Patch Changes
+
+- @melony/core@0.8.0
+
 ## 0.7.0
 
 ### Minor Changes
