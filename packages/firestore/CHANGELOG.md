@@ -1,5 +1,12 @@
 # @melony/firestore
 
+## 0.7.0
+
+### Patch Changes
+
+- Updated dependencies [0fe23cd]
+  - @melony/server@0.7.0
+
 ## 0.6.0
 
 ### Patch Changes

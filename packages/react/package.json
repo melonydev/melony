@@ -1,6 +1,6 @@
 {
   "name": "@melony/react",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "A calm chat UI and useChat() hook for a Melony server.",
   "keywords": [
     "melony",

@@ -1,6 +1,6 @@
 {
   "name": "@melony/firestore",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Firestore session and usage stores for @melony/server, for Cloud Run and other multi-instance servers.",
   "keywords": [
     "melony",
