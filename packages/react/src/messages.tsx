@@ -14,7 +14,6 @@ export function ChatMessages({
   isWaiting: boolean
   agentName: string
 }) {
-  const showDots = isWaiting && messages.at(-1)?.role === "user"
   return (
     <div className="melony-messages">
       {messages.map((message, index) =>
@@ -42,7 +41,7 @@ export function ChatMessages({
           />
         ),
       )}
-      {showDots ? (
+      {isWaiting ? (
         <div className="melony-dots melony-rise" role="status">
           <span />
           <span />
@@ -107,7 +106,11 @@ const MarkdownText = memo(function MarkdownText({ text }: { text: string }) {
       <Markdown
         remarkPlugins={[remarkGfm]}
         components={{
-          a: ({ node: _node, ...props }) => <a {...props} target="_blank" rel="noreferrer" />,
+          a: ({ node: _node, children, ...props }) => (
+            <a {...props} target="_blank" rel="noreferrer">
+              {children === props.href ? shortLink(String(children)) : children}
+            </a>
+          ),
         }}
       >
         {text}
@@ -115,6 +118,17 @@ const MarkdownText = memo(function MarkdownText({ text }: { text: string }) {
     </div>
   )
 })
+
+/** A bare link shows its file name, or else its host, instead of the whole address. */
+function shortLink(href: string) {
+  try {
+    const url = new URL(href)
+    const file = decodeURIComponent(url.pathname.split("/").pop() ?? "")
+    return file.includes(".") ? file : url.hostname
+  } catch {
+    return href
+  }
+}
 
 function ToolCallBlock({ tool }: { tool: ToolCall }) {
   const failed = tool.status === "failed" || Boolean(tool.error)
