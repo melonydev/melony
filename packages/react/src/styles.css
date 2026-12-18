@@ -221,7 +221,9 @@
 
 .melony-user {
   display: flex;
-  justify-content: flex-end;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
 }
 
 .melony-user-bubble {
@@ -544,8 +546,92 @@
 
 .melony-composer-actions {
   display: flex;
-  justify-content: flex-end;
+  align-items: center;
+  gap: 6px;
   padding: 0 10px 10px;
+}
+
+.melony-attach {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  margin-right: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--melony-muted-foreground) !important;
+  transition: background-color 150ms;
+}
+
+.melony-attach:hover {
+  background: var(--melony-muted);
+  color: var(--melony-foreground) !important;
+}
+
+.melony-attach:disabled {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+.melony-send {
+  margin-left: auto;
+}
+
+.melony-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 12px 14px 0;
+  list-style: none;
+}
+
+.melony-user-files {
+  justify-content: flex-end;
+  max-width: 85%;
+  padding: 0;
+}
+
+.melony-file {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 220px;
+  padding: 5px 8px 5px 10px;
+  border: 1px solid var(--melony-border);
+  border-radius: 10px;
+  background: var(--melony-surface);
+  color: var(--melony-muted-foreground);
+  font-size: 13px;
+}
+
+.melony-file-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--melony-foreground);
+}
+
+.melony-file-remove {
+  display: inline-flex;
+  padding: 2px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--melony-muted-foreground) !important;
+}
+
+.melony-file-remove:hover {
+  background: var(--melony-muted);
+}
+
+.melony-file-error {
+  margin: 8px 4px 0;
+  font-size: 13px;
+  color: var(--melony-danger);
 }
 
 .melony-send {

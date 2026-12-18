@@ -3,9 +3,10 @@ import type {
   BetaManagedAgentsSessionEvent,
   BetaManagedAgentsStreamSessionEvents,
 } from "@anthropic-ai/sdk/resources/beta/sessions/events"
-import type { AssistantPart, Message, MelonyEvent, ToolCall } from "@melony/core"
+import type { AssistantPart, Attachment, Message, MelonyEvent, ToolCall } from "@melony/core"
+import { attachmentText, isTextAttachment } from "../attachments.js"
 import { defaultLogger, type Logger, PlatformError } from "../redact.js"
-import type { CustomToolCall, PlatformAdapter, TurnContext } from "./types.js"
+import type { CustomToolCall, PlatformAdapter, TurnContext, TurnInput } from "./types.js"
 
 export const ANTHROPIC_MESSAGES = {
   invalidKey: "This agent needs a valid Anthropic API key.",
@@ -65,7 +66,7 @@ export function createAnthropicAdapter(options: AnthropicAdapterOptions): Platfo
 
   async function* runTurn(
     sessionId: string,
-    input: string,
+    input: TurnInput,
     context: TurnContext,
   ): AsyncGenerator<MelonyEvent> {
     // Open the stream first: it only carries events emitted after it opens.
@@ -109,7 +110,7 @@ export function createAnthropicAdapter(options: AnthropicAdapterOptions): Platfo
     }
 
     try {
-      await send(sessionId, [{ type: "user.message", content: [{ type: "text", text: input }] }])
+      await send(sessionId, [{ type: "user.message", content: userContent(input) }])
     } catch (error) {
       abort()
       context.signal.removeEventListener("abort", abort)
@@ -322,6 +323,37 @@ function blocksToText(content: ReadonlyArray<{ type: string; text?: string }> | 
     .join("\n\n")
 }
 
+type UserContent = Extract<
+  Parameters<Anthropic["beta"]["sessions"]["events"]["send"]>[1]["events"][number],
+  { type: "user.message" }
+>["content"][number]
+
+/** Files first, then the text: the order Claude reads best. */
+function userContent(input: TurnInput): UserContent[] {
+  const blocks: UserContent[] = input.attachments.map((file): UserContent => {
+    if (file.mediaType.startsWith("image/")) {
+      return { type: "image", source: { type: "base64", media_type: file.mediaType, data: file.data } }
+    }
+    if (isTextAttachment(file.mediaType)) {
+      const text = attachmentText(file.data) ?? ""
+      return { type: "document", title: file.name, source: { type: "text", media_type: "text/plain", data: text } }
+    }
+    return { type: "document", title: file.name, source: { type: "base64", media_type: file.mediaType, data: file.data } }
+  })
+  if (input.text) blocks.push({ type: "text", text: input.text })
+  return blocks
+}
+
+/** The files in a past user message, by name and type only. */
+function userAttachments(content: ReadonlyArray<{ type: string; title?: string | null; source?: unknown }>) {
+  return content.flatMap((block): Attachment[] => {
+    if (block.type !== "image" && block.type !== "document") return []
+    const source = (block.source ?? {}) as { media_type?: unknown }
+    const mediaType = typeof source.media_type === "string" ? source.media_type : block.type === "image" ? "image" : ""
+    return [{ name: block.title || (block.type === "image" ? "Image" : "Document"), mediaType }]
+  })
+}
+
 function textPartId(eventId: string, index: number) {
   return `${eventId}:${index}`
 }
@@ -343,7 +375,10 @@ export function mapEventsToMessages(events: BetaManagedAgentsSessionEvent[]): Me
 
     if (event.type === "user.message") {
       const content = blocksToText(event.content.filter((block) => block.type === "text"))
-      if (content) messages.push({ id: event.id, role: "user", content, createdAt })
+      const attachments = userAttachments(event.content)
+      if (content || attachments.length) {
+        messages.push({ id: event.id, role: "user", content, createdAt, ...(attachments.length ? { attachments } : {}) })
+      }
       continue
     }
 

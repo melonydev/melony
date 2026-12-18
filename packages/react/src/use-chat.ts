@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import type {
+  AttachmentUpload,
   ListSessionsResponse,
   Message,
   MelonyEvent,
@@ -37,7 +38,8 @@ export type UseChat = {
   /** A failure loading a chat or the history; reply errors live on the message. */
   error: string | undefined
   isLoadingMessages: boolean
-  send: (text: string) => void
+  /** Send a message, with any files the composer read. */
+  send: (text: string, attachments?: AttachmentUpload[]) => void
   stop: () => void
   newChat: () => void
   openSession: (sessionId: string) => void
@@ -133,9 +135,9 @@ export function useChat(options: UseChatOptions): UseChat {
   }, [request])
 
   const send = useCallback(
-    (text: string) => {
+    (text: string, attachments: AttachmentUpload[] = []) => {
       const content = text.trim()
-      if (!content || abortRef.current) return
+      if ((!content && !attachments.length) || abortRef.current) return
 
       const controller = new AbortController()
       abortRef.current = controller
@@ -151,7 +153,15 @@ export function useChat(options: UseChatOptions): UseChat {
 
       setMessages((current) => [
         ...current,
-        { id: `user-${stamp}`, role: "user", content, createdAt: new Date().toISOString() },
+        {
+          id: `user-${stamp}`,
+          role: "user",
+          content,
+          createdAt: new Date().toISOString(),
+          ...(attachments.length
+            ? { attachments: attachments.map(({ name, mediaType }) => ({ name, mediaType })) }
+            : {}),
+        },
       ])
 
       const writeAssistant = () => {
@@ -178,7 +188,7 @@ export function useChat(options: UseChatOptions): UseChat {
           const path = current ? `/sessions/${encodeURIComponent(current)}/messages` : "/sessions"
           const response = await request(path, {
             method: "POST",
-            body: JSON.stringify({ message: content }),
+            body: JSON.stringify(attachments.length ? { message: content, attachments } : { message: content }),
             signal: controller.signal,
           })
           if (!response.ok) throw new Error(await readError(response))

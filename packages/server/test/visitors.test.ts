@@ -25,11 +25,11 @@ function fakeAdapter() {
         type: "tool",
         tool: { id: "t1", callId: "call_1", name: "store_hours", arguments: { day: "monday" }, output: outcome.output, status: "completed" },
       }
-      yield { type: "text.done", itemId: "m1", text: `Open 9 to 5. (${input})` }
+      yield { type: "text.done", itemId: "m1", text: `Open 9 to 5. (${input.text})` }
       yield { type: "turn", outcome: "completed" }
       transcripts.set(sessionId, [
         ...(transcripts.get(sessionId) ?? []),
-        { id: `u${count}`, role: "user", content: input, createdAt: "" },
+        { id: `u${count}`, role: "user", content: input.text, createdAt: "" },
         {
           id: `a${count}`,
           role: "assistant",

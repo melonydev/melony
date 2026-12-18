@@ -19,6 +19,7 @@ import { createMelony, defineTool, MemorySessionStore, visitors } from "@melony/
 | `tools` | Custom tools from `defineTool`. |
 | `sessions` | A `SessionStore`. Defaults to `MemorySessionStore` (dev only: lost on restart, one instance). |
 | `expose` | `{ tools?: boolean, reasoning?: boolean }`. Both off: the browser gets replies only. Ignored for visitors. |
+| `attachments` | `true` or `{ types?, maxBytes? }`. Lets signed-in users attach files. Off by default; not allowed with `visitors()`. See [Attachments](#attachments). |
 | `log` | `(label, detail) => void`. Defaults to `console.error` with credential redaction. |
 
 Returns `{ handler(), toolDefinitions() }`. `handler()` is a standard `(Request) => Promise<Response>`; mount it at `/api/assistant/*`. `toolDefinitions()` prints your tools in this platform's shape.
@@ -57,6 +58,17 @@ Sessions are created without async tools, so each turn ends with a clear idle. B
 2. When the session emits `agent.session.requires_action`, each `function_call` action runs once: arguments are parsed and validated, `run` is called with your user, and the result goes back as `agent.session.input.tool_result` with the call's `call_id` and `turn_id`.
 3. MCP approval requests are denied, and computer-use requests are cancelled or denied, until approvals land.
 4. The stream continues until the root turn completes.
+
+## Attachments
+
+With `attachments: true`, a message may carry up to 5 files of up to 5 MB each (`maxBytes` changes the cap). The server checks each file's type, size and encoding, then sends it to the platform inside the message. Melony never stores files; they live in the session on your platform account.
+
+| Platform | Types (`ATTACHMENT_TYPES[platform]`) |
+| --- | --- |
+| Anthropic | PNG, JPEG, GIF, WebP, PDF, and text (TXT, CSV, Markdown, JSON) |
+| OpenAI | PNG, JPEG, GIF, WebP, and text. OpenAI agent sessions do not read PDFs. |
+
+Text files reach the model as text. Narrow the list with `types`; a type the platform cannot take is an error at startup. Spreadsheets and Word files are not supported: export them as CSV or PDF.
 
 ## Session stores
 

@@ -2,7 +2,7 @@ import { memo } from "react"
 import Markdown from "react-markdown"
 import remarkGfm from "remark-gfm"
 import type { ToolCall } from "@melony/core"
-import { AlertIcon, ChevronIcon } from "./icons.js"
+import { AlertIcon, ChevronIcon, FileIcon } from "./icons.js"
 import type { ChatMessage } from "./use-chat.js"
 
 export function ChatMessages({
@@ -21,7 +21,17 @@ export function ChatMessages({
         message.role === "user" ? (
           <div key={message.id} className="melony-user melony-rise">
             <h3 className="melony-sr-only">You said:</h3>
-            <div className="melony-user-bubble">{message.content}</div>
+            {message.attachments?.length ? (
+              <ul className="melony-files melony-user-files" aria-label="Attached files">
+                {message.attachments.map((file, i) => (
+                  <li key={`${file.name}-${i}`} className="melony-file">
+                    <FileIcon />
+                    <span className="melony-file-name">{file.name}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            {message.content ? <div className="melony-user-bubble">{message.content}</div> : null}
           </div>
         ) : (
           <AssistantMessage

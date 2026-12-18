@@ -1,3 +1,4 @@
+export { ATTACHMENT_TYPES, DEFAULT_ATTACHMENT_BYTES, MAX_ATTACHMENTS } from "@melony/core"
 export {
   createMelony,
   type AgentOptions,
@@ -26,11 +27,14 @@ export {
   type SessionStore,
 } from "./sessions.js"
 export { PlatformError, type Expose, type Logger } from "./redact.js"
-export type { CustomToolCall, PlatformAdapter, TurnContext } from "./adapters/types.js"
+export type { CustomToolCall, PlatformAdapter, TurnContext, TurnInput } from "./adapters/types.js"
+export type { AttachmentOptions } from "./attachments.js"
 export { createAnthropicAdapter, type AnthropicAdapterOptions } from "./adapters/anthropic.js"
 export { createOpenAIAdapter, type OpenAIAdapterOptions } from "./adapters/openai.js"
 export type {
   AnthropicToolDefinition,
+  Attachment,
+  AttachmentUpload,
   ListSessionsResponse,
   OpenAIToolDefinition,
   Message,

@@ -1,7 +1,10 @@
-import type { Message, MelonyEvent, Platform } from "@melony/core"
+import type { AttachmentUpload, Message, MelonyEvent, Platform } from "@melony/core"
 import type { ToolOutcome } from "../tool.js"
 
 export type CustomToolCall = { id: string; name: string; input: unknown }
+
+/** One user message: text and the files sent with it, already checked by the server. */
+export type TurnInput = { text: string; attachments: AttachmentUpload[] }
 
 export type TurnContext = {
   /**
@@ -17,7 +20,7 @@ export interface PlatformAdapter {
   readonly platform: Platform
   createSession(): Promise<string>
   /** Send one user message and stream the turn until it ends. */
-  runTurn(sessionId: string, input: string, context: TurnContext): AsyncGenerator<MelonyEvent>
+  runTurn(sessionId: string, input: TurnInput, context: TurnContext): AsyncGenerator<MelonyEvent>
   cancelTurn(sessionId: string): Promise<void>
   listMessages(sessionId: string): Promise<Message[]>
 }

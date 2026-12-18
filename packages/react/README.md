@@ -9,10 +9,18 @@ import "@melony/react/styles.css"
 <MelonyChat endpoint="/api/assistant" title="Assistant" />
 ```
 
-Give it a parent with a height; it fills it. Props: `endpoint`, `title`, `subtitle`, `placeholder`, `greeting`, `hint`, `autoFocus`, `className`, plus every `useChat` option (`headers` for auth tokens, `credentials`, `initialSessionId`, `onSessionChange`, `onEvent`, `fetch`).
+Give it a parent with a height; it fills it. Props: `endpoint`, `title`, `subtitle`, `placeholder`, `greeting`, `hint`, `autoFocus`, `className`, `attachments`, plus every `useChat` option (`headers` for auth tokens, `credentials`, `initialSessionId`, `onSessionChange`, `onEvent`, `fetch`).
+
+To let users attach files (paperclip, paste or drop), turn on `attachments` on the server and pass the same types here:
+
+```tsx
+import { ATTACHMENT_TYPES, MelonyChat } from "@melony/react"
+
+<MelonyChat endpoint="/api/assistant" attachments={{ accept: ATTACHMENT_TYPES.anthropic }} />
+```
 
 Theme it by overriding `--melony-*` variables on `.melony`. Dark mode follows a `.dark` class on an ancestor, or `data-theme="dark"` on the chat.
 
 ## `useChat(options)`
 
-Headless state for your own UI: `messages`, `status` (`ready` | `submitted` | `streaming`), `sessionId`, `send`, `stop`, `newChat`, `openSession`, `sessions`, `loadSessions`, `error`.
+Headless state for your own UI: `messages`, `status` (`ready` | `submitted` | `streaming`), `sessionId`, `send(text, attachments?)`, `stop`, `newChat`, `openSession`, `sessions`, `loadSessions`, `error`.

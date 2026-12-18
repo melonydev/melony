@@ -1,7 +1,8 @@
 import OpenAI from "openai"
-import type { AssistantPart, Message, MelonyEvent, ToolCall, ToolCallStatus } from "@melony/core"
+import type { AssistantPart, Attachment, Message, MelonyEvent, ToolCall, ToolCallStatus } from "@melony/core"
+import { attachmentText } from "../attachments.js"
 import { defaultLogger, type Logger, PlatformError } from "../redact.js"
-import type { CustomToolCall, PlatformAdapter, TurnContext } from "./types.js"
+import type { CustomToolCall, PlatformAdapter, TurnContext, TurnInput } from "./types.js"
 
 export const OPENAI_MESSAGES = {
   invalidKey: "This agent needs a valid OpenAI API key.",
@@ -61,7 +62,7 @@ export function createOpenAIAdapter(options: OpenAIAdapterOptions): PlatformAdap
 
   async function* runTurn(
     sessionId: string,
-    input: string,
+    input: TurnInput,
     context: TurnContext,
   ): AsyncGenerator<MelonyEvent> {
     // Open the stream first, so no event of this turn is missed.
@@ -156,7 +157,7 @@ export function createOpenAIAdapter(options: OpenAIAdapterOptions): PlatformAdap
       await send(sessionId, [
         {
           type: "agent.session.input.message",
-          input: [{ role: "user", content: [{ type: "input_text", text: input }] }],
+          input: [{ role: "user", content: userContent(input) }],
         },
       ])
     } catch (error) {
@@ -360,12 +361,18 @@ export function mapItemsToMessages(items: JsonRecord[]): Message[] {
     const createdAt = timestamp(item.created_at) ?? messages.at(-1)?.createdAt ?? ""
     const id = String(item.id ?? `item-${messages.length}`)
 
+    if (item.type === "message" && item.role === "user") {
+      const { content, attachments } = readUserContent(item.content)
+      if (content || attachments.length) {
+        messages.push({ id, role: "user", content, createdAt, ...(attachments.length ? { attachments } : {}) })
+      }
+      continue
+    }
+
     if (item.type === "message") {
       const content = textContent(item.content)
       if (!content) continue
-      if (item.role === "user") {
-        messages.push({ id, role: "user", content, createdAt })
-      } else if (item.role === "assistant") {
+      if (item.role === "assistant") {
         const message = ensureAssistant(id, createdAt)
         message.parts!.push({ type: "text", id, text: content })
         message.content = message
@@ -406,6 +413,44 @@ export function mapItemsToMessages(items: JsonRecord[]): Message[] {
   }
 
   return messages
+}
+
+type UserContent = { type: "input_text"; text: string } | { type: "input_image"; image_url: string }
+
+// OpenAI agent sessions take text and images only, so a text file travels as
+// text in this wrapper, which also lets history show it as a file again.
+const FILE_TEXT = /^<attachment name="([^"]*)" type="([^"]*)">\n([\s\S]*)\n<\/attachment>$/
+
+/** Files first, then the text. Images as data URLs; text files as wrapped text. */
+function userContent(input: TurnInput): UserContent[] {
+  const parts = input.attachments.map((file): UserContent => {
+    if (file.mediaType.startsWith("image/")) {
+      return { type: "input_image", image_url: `data:${file.mediaType};base64,${file.data}` }
+    }
+    const text = attachmentText(file.data) ?? ""
+    return { type: "input_text", text: `<attachment name="${file.name}" type="${file.mediaType}">\n${text}\n</attachment>` }
+  })
+  if (input.text) parts.push({ type: "input_text", text: input.text })
+  return parts
+}
+
+function readUserContent(content: unknown): { content: string; attachments: Attachment[] } {
+  if (!Array.isArray(content)) return { content: textContent(content), attachments: [] }
+  const texts: string[] = []
+  const attachments: Attachment[] = []
+  for (const part of content) {
+    const record = asRecord(part)
+    if (record?.type === "input_image") {
+      const url = typeof record.image_url === "string" ? record.image_url : ""
+      attachments.push({ name: "Image", mediaType: /^data:([^;,]+)/.exec(url)?.[1] ?? "image" })
+    } else if (record?.type === "input_text" || record?.type === "output_text") {
+      const text = String(record.text ?? "")
+      const file = FILE_TEXT.exec(text)
+      if (file) attachments.push({ name: file[1]!, mediaType: file[2]! })
+      else if (text.trim()) texts.push(text)
+    }
+  }
+  return { content: texts.join("\n\n").trim(), attachments }
 }
 
 function parseArguments(value: unknown) {

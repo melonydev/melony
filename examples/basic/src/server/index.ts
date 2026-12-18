@@ -15,6 +15,8 @@ const melony = createMelony({
     return id === "alice" || id === "bob" ? { id } : null
   },
   tools,
+  // Users may attach images and text files (and PDFs on Anthropic). Never stored here.
+  attachments: true,
 })
 
 const app = new Hono()

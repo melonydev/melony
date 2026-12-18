@@ -42,10 +42,43 @@ export type AssistantPart =
   | { type: "tool"; callId: string }
   | { type: "text"; id?: string; text: string }
 
+/** A file attached to a user message, as the chat shows it. The file itself stays on the platform. */
+export type Attachment = {
+  name: string
+  mediaType: string
+}
+
+/** A file as the browser sends it with a message. Never stored by Melony. */
+export type AttachmentUpload = Attachment & {
+  /** The file's bytes, base64-encoded. */
+  data: string
+}
+
+const IMAGE_TYPES = ["image/png", "image/jpeg", "image/gif", "image/webp"]
+/** Sent to the model as text. */
+export const TEXT_ATTACHMENT_TYPES = ["text/plain", "text/csv", "text/markdown", "application/json"]
+
+/**
+ * The file types each platform takes in a user message. OpenAI agent sessions
+ * accept text and images only; Claude Managed Agents also read PDFs.
+ */
+export const ATTACHMENT_TYPES: Record<Platform, readonly string[]> = {
+  anthropic: [...IMAGE_TYPES, "application/pdf", ...TEXT_ATTACHMENT_TYPES],
+  openai: [...IMAGE_TYPES, ...TEXT_ATTACHMENT_TYPES],
+}
+
+/** Default size cap for one attached file: 5 MB, the platforms' image limit. */
+export const DEFAULT_ATTACHMENT_BYTES = 5 * 1024 * 1024
+
+/** At most this many files per message. */
+export const MAX_ATTACHMENTS = 5
+
 export type Message = {
   id: string
   role: "user" | "assistant"
   content: string
+  /** User messages only: the files sent with it. */
+  attachments?: Attachment[]
   createdAt: string
   tools?: ToolCall[]
   parts?: AssistantPart[]

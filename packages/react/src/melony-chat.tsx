@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react"
 import type { SessionSummary } from "@melony/core"
-import { Composer } from "./composer.js"
+import { Composer, type ComposerAttachments } from "./composer.js"
 import { AlertIcon, BackIcon, HistoryIcon, NewChatIcon } from "./icons.js"
 import { ChatMessages } from "./messages.js"
 import { useChat, type UseChatOptions } from "./use-chat.js"
@@ -17,6 +17,8 @@ export type MelonyChatProps = UseChatOptions & {
   hint?: ReactNode
   autoFocus?: boolean
   className?: string
+  /** Show the attach button. Match the server's `attachments` option. Off by default. */
+  attachments?: ComposerAttachments
 }
 
 /** A complete chat: header, history, messages and composer. Import "@melony/react/styles.css". */
@@ -28,6 +30,7 @@ export function MelonyChat({
   hint = "AI can make mistakes. Check important info.",
   autoFocus = false,
   className,
+  attachments,
   ...options
 }: MelonyChatProps) {
   const chat = useChat(options)
@@ -130,6 +133,7 @@ export function MelonyChat({
           placeholder={placeholder ?? `Message ${title}`}
           autoFocus={autoFocus}
           hint={hint}
+          attachments={attachments}
         />
       ) : null}
     </section>

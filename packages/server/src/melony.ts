@@ -9,7 +9,16 @@ import type {
 } from "@melony/core"
 import { createAnthropicAdapter } from "./adapters/anthropic.js"
 import { createOpenAIAdapter } from "./adapters/openai.js"
-import type { PlatformAdapter } from "./adapters/types.js"
+import type { PlatformAdapter, TurnInput } from "./adapters/types.js"
+import {
+  type AttachmentOptions,
+  type AttachmentRules,
+  attachmentRules,
+  bodyLimit,
+  readAttachments,
+  readJsonBody,
+  RequestError,
+} from "./attachments.js"
 import {
   clientSafeError,
   defaultLogger,
@@ -80,6 +89,11 @@ export type MelonyOptions<U extends User = User> = AgentOptions & {
   tools?: Tool<any, U>[]
   /** Show tool calls and/or reasoning in the browser. Both off by default, and always off for anonymous callers. */
   expose?: Expose
+  /**
+   * Let users attach files (images, text and, on Anthropic, PDFs). Off by default,
+   * and signed-in users only. Files go to the platform with the message; Melony never stores them.
+   */
+  attachments?: true | AttachmentOptions
 }
 
 export type Melony = {
@@ -100,11 +114,15 @@ export function createMelony<U extends User = User>(options: MelonyOptions<U>): 
   if (!options.auth) throw new Error("createMelony: auth is required: who is asking?")
   const auth: AuthProvider<U> = typeof options.auth === "function" ? { user: options.auth } : options.auth
   const agent = { agentId: options.agentId }
+  if (auth.anonymous && options.attachments) {
+    throw new Error("createMelony: attachments are for signed-in users only, not website visitors.")
+  }
 
   const handle = chatHandler<U>({
     adapter: options.adapter ?? createAdapter(options, log),
     store: options.sessions ?? new MemorySessionStore(),
     tools,
+    attachments: attachmentRules(options.attachments, options.platform),
     // Anonymous callers see replies only. Not configurable.
     expose: auth.anonymous ? {} : (options.expose ?? {}),
     log,
@@ -142,6 +160,8 @@ export type ChatCore<U extends User> = {
   adapter: PlatformAdapter
   store: SessionStore
   tools: readonly Tool<any, U>[]
+  /** Which files a message may carry, or null for none. */
+  attachments?: AttachmentRules | null
   expose: Expose
   log: Logger
   /** The caller, or null for a 401. */
@@ -159,7 +179,7 @@ export function chatHandler<U extends User>(core: ChatCore<U>) {
 
   async function* turn(
     user: U,
-    request: { sessionId?: string; message: string },
+    request: { sessionId?: string; input: TurnInput },
     signal: AbortSignal,
   ): AsyncGenerator<MelonyEvent> {
     try {
@@ -167,11 +187,12 @@ export function chatHandler<U extends User>(core: ChatCore<U>) {
       if (!sessionId) {
         sessionId = await adapter.createSession()
         const now = new Date().toISOString()
+        const opening = request.input.text || request.input.attachments.map((file) => file.name).join(", ")
         await store.create({
           id: sessionId,
           userId: user.id,
-          title: summarize(request.message, 80),
-          preview: summarize(request.message, 140),
+          title: summarize(opening, 80),
+          preview: summarize(opening, 140),
           createdAt: now,
           updatedAt: now,
         })
@@ -185,7 +206,7 @@ export function chatHandler<U extends User>(core: ChatCore<U>) {
         executeTool(tools, call, { user, sessionId: id, signal }, log)
 
       let lastText = ""
-      for await (const event of adapter.runTurn(id, request.message, { runTool, signal })) {
+      for await (const event of adapter.runTurn(id, request.input, { runTool, signal })) {
         if (event.type === "text.done" && event.text.trim()) lastText = event.text
         if (event.type === "error") log("Turn error", event.message)
         const visible = visibleEvent(event, expose)
@@ -237,16 +258,15 @@ export function chatHandler<U extends User>(core: ChatCore<U>) {
       const isCreate = request.method === "POST" && !sessionId
       const isContinue = request.method === "POST" && record && action === "messages"
       if (isCreate || isContinue) {
-        const message = await readMessage(request)
-        if (!message) return json({ error: "Send a message." }, 400)
-        if (message.length > MAX_MESSAGE_LENGTH) return json({ error: "That message is too long." }, 413)
+        const input = await readInput(request, core.attachments ?? null)
+        if (input instanceof Response) return input
 
         const refused = await core.beforeMessage?.(user, request)
         if (refused) return refused
 
         const controller = new AbortController()
         request.signal?.addEventListener("abort", () => controller.abort(), { once: true })
-        return sseResponse(turn(user, { sessionId: record?.id, message }, controller.signal), controller)
+        return sseResponse(turn(user, { sessionId: record?.id, input }, controller.signal), controller)
       }
 
       return json({ error: "Not found" }, 404)
@@ -288,12 +308,21 @@ export function createAdapter(options: AgentOptions, log: Logger): PlatformAdapt
   }
 }
 
-async function readMessage(request: Request) {
+/** The message and its files, or a Response refusing them. */
+async function readInput(request: Request, rules: AttachmentRules | null): Promise<TurnInput | Response> {
   try {
-    const body = (await request.json()) as { message?: unknown }
-    return typeof body.message === "string" ? body.message.trim() : ""
-  } catch {
-    return ""
+    const body = (await readJsonBody(request, bodyLimit(MAX_MESSAGE_LENGTH, rules))) as {
+      message?: unknown
+      attachments?: unknown
+    } | null
+    const text = typeof body?.message === "string" ? body.message.trim() : ""
+    const attachments = readAttachments(body?.attachments, rules)
+    if (!text && !attachments.length) return json({ error: "Send a message." }, 400)
+    if (text.length > MAX_MESSAGE_LENGTH) return json({ error: "That message is too long." }, 413)
+    return { text, attachments }
+  } catch (error) {
+    if (error instanceof RequestError) return json({ error: error.message }, error.status)
+    throw error
   }
 }
 

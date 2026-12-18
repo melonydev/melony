@@ -7,8 +7,9 @@ export {
   type UseChat,
   type UseChatOptions,
 } from "./use-chat.js"
-export { Composer } from "./composer.js"
+export { Composer, type ComposerAttachments } from "./composer.js"
 export { ChatMessages } from "./messages.js"
 export { AssistantMessageBuilder } from "./assistant-message.js"
 export { readSse } from "./sse.js"
-export type { Message, MelonyEvent, SessionSummary, ToolCall } from "@melony/core"
+export { ATTACHMENT_TYPES, DEFAULT_ATTACHMENT_BYTES, MAX_ATTACHMENTS } from "@melony/core"
+export type { Attachment, AttachmentUpload, Message, MelonyEvent, SessionSummary, ToolCall } from "@melony/core"

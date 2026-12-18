@@ -1,4 +1,4 @@
-import { MelonyChat } from "@melony/react"
+import { ATTACHMENT_TYPES, MelonyChat } from "@melony/react"
 import "@melony/react/styles.css"
 import { StrictMode, useState } from "react"
 import { createRoot } from "react-dom/client"
@@ -32,6 +32,8 @@ function App() {
           headers={{ "x-demo-user": user }}
           title="Order assistant"
           subtitle="Answers questions about your orders"
+          // Types both platforms take; on Anthropic, ATTACHMENT_TYPES.anthropic adds PDFs.
+          attachments={{ accept: ATTACHMENT_TYPES.openai }}
           autoFocus
         />
       </div>
