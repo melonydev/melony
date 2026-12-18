@@ -39,9 +39,11 @@ The [widget](../widget) sends the token from `window.MelonyChat.getToken` or `da
 
 For more than an identity check, `auth` also takes an object: `{ user, handle?, beforeMessage?, anonymous? }`. `handle(request, next)` wraps every request (CORS, extra routes); `beforeMessage` may refuse a message with a Response; `anonymous: true` forces replies only. `visitors()` is built this way.
 
-## `defineTool({ name, description, input, run })`
+## `defineTool({ name, description, label?, input, run })`
 
 `input` is a zod schema. `run(input, { user, sessionId, signal })` may return a string or any JSON value. Throwing sends an error result to the agent; it never crashes the turn. Add the same tool to your agent on the platform (`toolDefinitions(tools, platform)` prints it).
+
+`label` is optional text for end users, such as `"Checking your orders"`. The chat shows it beside the thinking dots while the tool runs, so a slow tool doesn't look stuck. It is sent to every browser, visitors included, whatever `expose` says, so write it as copy: no internal names. The tool's name, input and result stay hidden unless `expose.tools` is on.
 
 ## How the tool loop works (Claude Managed Agents)
 

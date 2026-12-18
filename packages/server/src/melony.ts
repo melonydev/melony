@@ -202,11 +202,19 @@ export function chatHandler<U extends User>(core: ChatCore<U>) {
       }
 
       const id = sessionId
-      const runTool = (call: { id: string; name: string; input: unknown }) =>
-        executeTool(tools, call, { user, sessionId: id, signal }, log)
+      const activity = new SideChannel<MelonyEvent>()
+      const runTool = async (call: { id: string; name: string; input: unknown }) => {
+        const label = tools.find((tool) => tool.name === call.name)?.label
+        if (label) activity.push({ type: "activity", callId: call.id, label })
+        try {
+          return await executeTool(tools, call, { user, sessionId: id, signal }, log)
+        } finally {
+          if (label) activity.push({ type: "activity", callId: call.id, label: null })
+        }
+      }
 
       let lastText = ""
-      for await (const event of adapter.runTurn(id, request.input, { runTool, signal })) {
+      for await (const event of activity.merge(adapter.runTurn(id, request.input, { runTool, signal }))) {
         if (event.type === "text.done" && event.text.trim()) lastText = event.text
         if (event.type === "error") log("Turn error", event.message)
         const visible = visibleEvent(event, expose)
@@ -305,6 +313,42 @@ export function createAdapter(options: AgentOptions, log: Logger): PlatformAdapt
       })
     default:
       throw new Error(`createMelony: platform must be "anthropic" or "openai".`)
+  }
+}
+
+/**
+ * Events pushed from outside a stream (a tool starting while the platform is quiet),
+ * yielded as soon as they arrive, between the stream's own events.
+ */
+class SideChannel<T> {
+  private queue: T[] = []
+  private wake?: () => void
+
+  push(item: T) {
+    this.queue.push(item)
+    this.wake?.()
+  }
+
+  async *merge(source: AsyncIterable<T>): AsyncGenerator<T> {
+    const iterator = source[Symbol.asyncIterator]()
+    let next = iterator.next()
+    try {
+      while (true) {
+        const pushed = new Promise<null>((resolve) => {
+          this.wake = () => resolve(null)
+        })
+        while (this.queue.length) yield this.queue.shift()!
+        const result = await Promise.race([next, pushed])
+        if (!result) continue
+        if (result.done) break
+        next = iterator.next()
+        yield result.value
+      }
+      while (this.queue.length) yield this.queue.shift()!
+    } finally {
+      this.wake = undefined
+      iterator.return?.(undefined)?.catch(() => {})
+    }
   }
 }
 

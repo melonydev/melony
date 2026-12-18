@@ -35,6 +35,8 @@ export type UseChat = {
   messages: ChatMessage[]
   sessionId: string | undefined
   status: ChatStatus
+  /** What the agent is doing right now, from a running tool's `label`. */
+  activity: string | undefined
   /** A failure loading a chat or the history; reply errors live on the message. */
   error: string | undefined
   isLoadingMessages: boolean
@@ -60,6 +62,7 @@ export function useChat(options: UseChatOptions): UseChat {
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [sessionId, setSessionIdState] = useState<string | undefined>(options.initialSessionId)
   const [status, setStatus] = useState<ChatStatus>("ready")
+  const [activity, setActivity] = useState<string>()
   const [error, setError] = useState<string>()
   const [isLoadingMessages, setIsLoadingMessages] = useState(Boolean(options.initialSessionId))
   const [sessions, setSessions] = useState<SessionSummary[]>()
@@ -149,6 +152,7 @@ export function useChat(options: UseChatOptions): UseChat {
       const stamp = Date.now()
       const assistantId = `assistant-${stamp}`
       const builder = new AssistantMessageBuilder()
+      const running = new Map<string, string>()
       let shown = false
 
       setMessages((current) => [
@@ -196,6 +200,11 @@ export function useChat(options: UseChatOptions): UseChat {
           await readSse(response, (event) => {
             optionsRef.current.onEvent?.(event)
             if (event.type === "session") setSessionId(event.sessionId)
+            if (event.type === "activity") {
+              if (event.label) running.set(event.callId, event.label)
+              else running.delete(event.callId)
+              setActivity([...running.values()].at(-1))
+            }
             if (builder.apply(event)) writeAssistant()
           })
         } catch (cause) {
@@ -205,6 +214,7 @@ export function useChat(options: UseChatOptions): UseChat {
         } finally {
           if (abortRef.current === controller) abortRef.current = null
           setStatus("ready")
+          setActivity(undefined)
         }
       })()
     },
@@ -217,6 +227,7 @@ export function useChat(options: UseChatOptions): UseChat {
     controller.abort()
     abortRef.current = null
     setStatus("ready")
+    setActivity(undefined)
     const id = sessionRef.current
     if (id) void request(`/sessions/${encodeURIComponent(id)}/cancel`, { method: "POST" }).catch(() => {})
   }, [request])
@@ -246,6 +257,7 @@ export function useChat(options: UseChatOptions): UseChat {
     messages,
     sessionId,
     status,
+    activity,
     error,
     isLoadingMessages,
     send,

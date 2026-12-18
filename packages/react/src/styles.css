@@ -675,12 +675,17 @@
   color: var(--melony-muted-foreground);
 }
 
-.melony-dots > span:not(.melony-sr-only) {
+.melony-dots > span:not(.melony-sr-only, .melony-activity) {
   width: 5px;
   height: 5px;
   border-radius: 9999px;
   background: currentColor;
   animation: melony-dot 1.2s var(--melony-ease) infinite;
+}
+
+.melony-dots > .melony-activity {
+  margin-left: 6px;
+  font-size: 13px;
 }
 
 .melony-dots > span:nth-child(2) {
@@ -725,21 +730,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .melony-rise,
-  .melony-dots > span:not(.melony-sr-only),
-  .melony-retry {
-  margin-top: 4px;
-  padding: 6px 12px;
-  border: 1px solid var(--melony-border);
-  border-radius: 8px;
-  background: var(--melony-surface);
-  font-size: 13px !important;
-}
-
-.melony-retry:hover {
-  background: var(--melony-muted);
-}
-
-.melony-spinner::after {
+  .melony-dots > span:not(.melony-sr-only, .melony-activity),
+  .melony-spinner::after {
     animation: none;
   }
 }

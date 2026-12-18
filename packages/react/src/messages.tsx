@@ -8,10 +8,13 @@ import type { ChatMessage } from "./use-chat.js"
 export function ChatMessages({
   messages,
   isWaiting,
+  activity,
   agentName,
 }: {
   messages: ChatMessage[]
   isWaiting: boolean
+  /** A running tool's label, shown beside the dots. */
+  activity?: string
   agentName: string
 }) {
   return (
@@ -46,7 +49,11 @@ export function ChatMessages({
           <span />
           <span />
           <span />
-          <span className="melony-sr-only">{agentName} is thinking</span>
+          {activity ? (
+            <span className="melony-activity">{activity}</span>
+          ) : (
+            <span className="melony-sr-only">{agentName} is thinking</span>
+          )}
         </div>
       ) : null}
     </div>

@@ -33,6 +33,8 @@ export type MelonyEvent =
   | { type: "reasoning.delta"; itemId: string; delta: string }
   | { type: "reasoning.done"; itemId: string; text: string }
   | { type: "tool"; tool: ToolCall }
+  /** A custom tool with a `label` started (the label) or finished (null). Sent to every browser. */
+  | { type: "activity"; callId: string; label: string | null }
   | { type: "turn"; outcome: "completed" | "failed" | "cancelled" }
   | { type: "error"; message: string }
 

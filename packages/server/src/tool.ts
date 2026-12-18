@@ -14,6 +14,8 @@ export type ToolContext<U extends User = User> = {
 export type Tool<Input = unknown, U extends User = User> = {
   name: string
   description: string
+  /** Shown to the user while the tool runs, e.g. "Checking your orders". */
+  label?: string
   input: z.ZodType<Input>
   run: (input: Input, context: ToolContext<U>) => unknown | Promise<unknown>
   // Reserved: `needsApproval` will let a person approve a call before it runs.
@@ -27,11 +29,19 @@ export type Tool<Input = unknown, U extends User = User> = {
 export function defineTool<Schema extends z.ZodType, U extends User = User>(tool: {
   name: string
   description: string
+  /**
+   * Optional. Shown to the user beside the thinking dots while the tool runs,
+   * e.g. "Checking your orders". Written for end users, and shown to visitors too.
+   */
+  label?: string
   input: Schema
   run: (input: z.output<Schema>, context: ToolContext<U>) => unknown | Promise<unknown>
 }): Tool<z.output<Schema>, U> {
   if (!/^[a-zA-Z0-9_-]{1,64}$/.test(tool.name)) {
     throw new Error(`Tool name "${tool.name}" must be 1-64 letters, digits, "_" or "-".`)
+  }
+  if (tool.label !== undefined && !tool.label.trim()) {
+    throw new Error(`Tool "${tool.name}" has an empty label. Leave it out instead.`)
   }
   return tool as unknown as Tool<z.output<Schema>, U>
 }

@@ -73,7 +73,7 @@ export function MelonyChat({
   } else {
     body = (
       <ScrollArea dependency={chat.messages}>
-        <ChatMessages messages={chat.messages} isWaiting={isBusy} agentName={title} />
+        <ChatMessages messages={chat.messages} isWaiting={isBusy} activity={chat.activity} agentName={title} />
       </ScrollArea>
     )
   }

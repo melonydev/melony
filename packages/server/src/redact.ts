@@ -2,7 +2,7 @@ import type { Message, MelonyEvent } from "@melony/core"
 
 /** What the browser may see besides replies. Both default to false. */
 export type Expose = {
-  /** Tool names, inputs and results. */
+  /** Tool names, inputs and results. A tool's own `label` is always shown while it runs. */
   tools?: boolean
   /** Platform reasoning summaries. */
   reasoning?: boolean

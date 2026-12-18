@@ -41,13 +41,14 @@ The Melony SDK lets a business put an agent it already built on a hosted agent p
 - **A separate agent.** The website chat uses its own agent, with only the tools strangers may use. The agent's tools are the security boundary: anything it can do, any visitor can ask it to do. The Cloud Run template runs one agent for one kind of caller per service, so a customer who needs both deploys it twice, and the docs say why.
 - **Visitors are not users.** They get a signed, anonymous visitor token (HMAC, secret from the customer's secret manager), bound to the website origin it was issued for. They see only their own sessions, and their tools receive an anonymous visitor, never a user. No visitor profile is stored: no names, emails or raw IP addresses. IP addresses are kept only as keyed hashes in daily counters.
 - **Allowed origins only.** The chat answers only the website origins the customer lists, with CORS for exactly those. Removing an origin stops its visitors at once.
-- **Replies only, always.** Tool calls, tool results and reasoning are stripped on the server for visitors. Unlike signed-in mode, this cannot be turned on.
+- **Replies only, always.** Tool calls, tool results and reasoning are stripped on the server for visitors. Unlike signed-in mode, this cannot be turned on. A custom tool's own `label` still shows while it runs, as below.
 - **The customer pays, so public traffic is capped on the server:** per visitor, per IP and for the whole agent, per UTC day, with defaults that are safe for a small business.
 - **A chat window, not a support desk:** no human hand-off, inbox, lead forms or analytics in the SDK.
 
 ## What the browser sees
 
 - **Replies only, by default.** Tool calls, tool results and reasoning summaries are stripped on the server before anything reaches the browser. The customer may opt in to showing tools or reasoning in their own app (`expose`).
+- **A running tool may say what it is doing.** While a custom tool runs, the browser may see that tool's `label`: fixed text the customer wrote for end users, such as "Checking your orders". Never its name, input or result, and never text the model or the tool produced. A tool without a label shows only the thinking dots.
 - Error messages shown to users are written for users. Platform error details and anything that looks like a credential are logged on the server, redacted, never sent to the browser.
 
 ## Secrets
