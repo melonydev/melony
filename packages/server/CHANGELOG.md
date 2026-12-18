@@ -1,5 +1,18 @@
 # @melony/server
 
+## 0.9.0
+
+### Minor Changes
+
+- d37cd99: Let a custom tool declare a `label` ("Checking your orders") that the chat shows beside the thinking dots while it runs. Tool names, inputs and results stay hidden by default.
+  
+  Reduced-motion users now get still dots and no rise or spinner animation, as intended; the rule had been broken by a stray copy of the retry button styles.
+
+### Patch Changes
+
+- Updated dependencies [d37cd99]
+  - @melony/core@0.9.0
+
 ## 0.8.0
 
 ### Patch Changes
