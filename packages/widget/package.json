@@ -1,6 +1,6 @@
 {
   "name": "@melony/widget",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "A script-tag chat widget for your website, served from your own server. Talks to createVisitorChat from @melony/server.",
   "keywords": ["melony", "agents", "ai", "chat", "widget", "embed", "website-chat"],
   "license": "MIT",
