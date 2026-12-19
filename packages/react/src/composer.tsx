@@ -16,7 +16,8 @@ const MAX_HEIGHT = 240
 
 /**
  * Lets users attach files. Match the server's `attachments` option, e.g.
- * `{ accept: ATTACHMENT_TYPES.anthropic }`; the server checks every file again.
+ * `{ accept: ATTACHMENT_TYPES.anthropic }`, or the types its `store` keeps;
+ * the server checks every file again.
  */
 export type ComposerAttachments = {
   /** Media types the picker offers. */
@@ -32,6 +33,7 @@ const EXTENSION_TYPES: Record<string, string> = {
   md: "text/markdown",
   markdown: "text/markdown",
   json: "application/json",
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
 }
 
 export function Composer({

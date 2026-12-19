@@ -1,43 +1,124 @@
 import {
   ATTACHMENT_TYPES,
+  type Attachment,
   type AttachmentUpload,
   DEFAULT_ATTACHMENT_BYTES,
   MAX_ATTACHMENTS,
   type Platform,
   TEXT_ATTACHMENT_TYPES,
+  type User,
 } from "@melony/core"
+import type { Logger } from "./redact.js"
 
 /**
  * Files users may attach to a message. They pass through this server in memory
- * on their way to the platform; Melony never stores them.
+ * on their way to the platform, or to your own storage with `store`. Melony never stores them.
  */
-export type AttachmentOptions = {
-  /** Media types to accept. Defaults to all the platform takes (`ATTACHMENT_TYPES`). */
+export type AttachmentOptions<U extends User = User> = {
+  /**
+   * Media types to accept. Defaults to all the platform takes (`ATTACHMENT_TYPES`).
+   * With `store`, any type: the files you keep never reach the platform.
+   */
   types?: readonly string[]
   /** Size cap for one file, in bytes. Default 5 MB. */
   maxBytes?: number
+  /**
+   * Keep a file in your own storage instead of sending it to the model. Runs in
+   * this process with the signed-in user. Return a reference your tools
+   * understand (e.g. an invoice ID): the agent gets the file's name, type and
+   * that reference, never its bytes. Return undefined to send the file as usual.
+   */
+  store?: (file: FileToStore, context: { user: U; signal: AbortSignal }) => string | undefined | Promise<string | undefined>
 }
 
-export type AttachmentRules = { types: ReadonlySet<string>; maxBytes: number }
+/** A file handed to `attachments.store`, already checked. */
+export type FileToStore = { name: string; mediaType: string; bytes: Uint8Array }
 
-export function attachmentRules(
-  option: true | AttachmentOptions | undefined,
+/** A file kept in the customer's storage: the agent gets this reference instead of the bytes. */
+export type StoredAttachment = Attachment & { ref: string }
+
+/** What the server checks in every file the browser sends. */
+export type FileChecks = { types: ReadonlySet<string>; maxBytes: number }
+
+export type AttachmentRules<U extends User = User> = FileChecks & {
+  /** What the platform can take inline. */
+  platformTypes: ReadonlySet<string>
+  store?: AttachmentOptions<U>["store"]
+}
+
+export function attachmentRules<U extends User>(
+  option: true | AttachmentOptions<U> | undefined,
   platform: Platform,
-): AttachmentRules | null {
+): AttachmentRules<U> | null {
   if (!option) return null
   const supported = ATTACHMENT_TYPES[platform] ?? []
   const types = option === true || !option.types ? supported : option.types
+  const store = option === true ? undefined : option.store
   const unsupported = types.filter((type) => !supported.includes(type))
-  if (unsupported.length) {
+  if (unsupported.length && !store) {
     throw new Error(`createMelony: ${platform} agents cannot take ${unsupported.join(", ")} attachments.`)
   }
   const maxBytes = (option !== true && option.maxBytes) || DEFAULT_ATTACHMENT_BYTES
   if (!(maxBytes > 0)) throw new Error("createMelony: attachments.maxBytes must be positive.")
-  return { types: new Set(types), maxBytes }
+  return { types: new Set(types), maxBytes, platformTypes: new Set(supported), store }
+}
+
+/**
+ * Hands each file to `store`, if set. A file it keeps becomes a reference; a file
+ * it returns undefined for goes to the platform, which must be able to read it.
+ */
+export async function storeAttachments<U extends User>(
+  files: AttachmentUpload[],
+  rules: AttachmentRules<U> | null,
+  context: { user: U; signal: AbortSignal; log: Logger },
+): Promise<(AttachmentUpload | StoredAttachment)[]> {
+  const store = rules?.store
+  if (!store) return files
+  const result: (AttachmentUpload | StoredAttachment)[] = []
+  for (const file of files) {
+    let ref: unknown
+    try {
+      ref = await store({ name: file.name, mediaType: file.mediaType, bytes: decode(file.data) }, context)
+    } catch (error) {
+      context.log("attachments.store failed", error instanceof Error ? error.message : String(error))
+      throw new RequestError(`${file.name} could not be saved. Try again.`, 502)
+    }
+    if (ref === undefined || ref === null) {
+      if (!rules.platformTypes.has(file.mediaType)) {
+        throw new RequestError(`${file.name}: this file type is not supported here.`, 415)
+      }
+      result.push(file)
+      continue
+    }
+    const clean = typeof ref === "string" ? cleanName(ref) : ""
+    if (!clean) {
+      context.log("attachments.store failed", "store must return a non-empty string or undefined")
+      throw new RequestError(`${file.name} could not be saved. Try again.`, 502)
+    }
+    result.push({ name: file.name, mediaType: file.mediaType, ref: clean })
+  }
+  return result
+}
+
+export function isStored(file: AttachmentUpload | StoredAttachment): file is StoredAttachment {
+  return "ref" in file
+}
+
+/** What the agent reads in place of a stored file. History turns it back into the file. */
+export function storedNote(file: StoredAttachment) {
+  return `<attachment name="${file.name}" type="${file.mediaType}" ref="${file.ref}"/>`
+}
+
+const STORED_NOTE = /^<attachment name="([^"]*)" type="([^"]*)" ref="[^"]*"\/>$/
+
+/** The file a stored-file note stands for, or null for ordinary text. */
+export function readStoredNote(text: string): Attachment | null {
+  const match = STORED_NOTE.exec(text.trim())
+  return match ? { name: match[1]!, mediaType: match[2]! } : null
 }
 
 /** The most bytes a message request may have, so a huge body is refused before it is read. */
-export function bodyLimit(maxMessageLength: number, rules: AttachmentRules | null) {
+export function bodyLimit(maxMessageLength: number, rules: { maxBytes: number } | null) {
   // JSON escapes can take 6 bytes per character.
   const text = maxMessageLength * 6 + 1024
   if (!rules) return text
@@ -87,7 +168,7 @@ export async function readJsonBody(request: Request, limit: number): Promise<unk
 const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/
 
 /** Checks the files a browser sent. Throws a RequestError with a message written for users. */
-export function readAttachments(value: unknown, rules: AttachmentRules | null): AttachmentUpload[] {
+export function readAttachments(value: unknown, rules: FileChecks | null): AttachmentUpload[] {
   if (value === undefined || value === null) return []
   if (!Array.isArray(value)) throw new RequestError("Those files could not be read.", 400)
   if (!value.length) return []
@@ -129,12 +210,16 @@ export function attachmentText(data: string): string | null {
   }
 }
 
+function decode(data: string) {
+  return Uint8Array.from(atob(data), (char) => char.charCodeAt(0))
+}
+
 function decodedSize(data: string) {
   const padding = data.endsWith("==") ? 2 : data.endsWith("=") ? 1 : 0
   return (data.length / 4) * 3 - padding
 }
 
-/** File names show in the chat and in prompts: no control characters, quotes or angle brackets. */
+/** File names and references show in the chat and in prompts: no control characters, quotes or angle brackets. */
 function cleanName(name: string) {
   // oxlint-disable-next-line no-control-regex -- stripping control characters is the point
   return name.replace(/[\u0000-\u001f\u007f"<>]/g, "").trim().slice(0, 200)

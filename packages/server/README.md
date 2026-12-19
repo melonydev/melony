@@ -19,7 +19,7 @@ import { createMelony, defineTool, MemorySessionStore, visitors } from "@melony/
 | `tools` | Custom tools from `defineTool`. |
 | `sessions` | A `SessionStore`. Defaults to `MemorySessionStore` (dev only: lost on restart, one instance). |
 | `expose` | `{ tools?: boolean, reasoning?: boolean }`. Both off: the browser gets replies only. Ignored for visitors. |
-| `attachments` | `true` or `{ types?, maxBytes? }`. Lets signed-in users attach files. Off by default; not allowed with `visitors()`. See [Attachments](#attachments). |
+| `attachments` | `true` or `{ types?, maxBytes?, store? }`. Lets signed-in users attach files. Off by default; not allowed with `visitors()`. See [Attachments](#attachments). |
 | `log` | `(label, detail) => void`. Defaults to `console.error` with credential redaction. |
 
 Returns `{ handler(), toolDefinitions() }`. `handler()` is a standard `(Request) => Promise<Response>`; mount it at `/api/assistant/*`. `toolDefinitions()` prints your tools in this platform's shape.
@@ -70,7 +70,41 @@ With `attachments: true`, a message may carry up to 5 files of up to 5 MB each (
 | Anthropic | PNG, JPEG, GIF, WebP, PDF, and text (TXT, CSV, Markdown, JSON) |
 | OpenAI | PNG, JPEG, GIF, WebP, and text. OpenAI agent sessions do not read PDFs. |
 
-Text files reach the model as text. Narrow the list with `types`; a type the platform cannot take is an error at startup. Spreadsheets and Word files are not supported: export them as CSV or PDF.
+Text files reach the model as text. Narrow the list with `types`; a type the platform cannot take is an error at startup, unless `store` keeps it.
+
+### Keeping files in your own storage
+
+Some files are for your tools to process, not for the model to read: a spreadsheet of invoice lines, a large CSV. Sending those to the model costs tokens on every later turn and leaves the numbers to the model. Use `store` to keep them in your own storage instead:
+
+```ts
+const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+createMelony({
+  ...agent,
+  auth,
+  tools,
+  attachments: {
+    types: [XLSX, ...ATTACHMENT_TYPES.anthropic],
+    maxBytes: 10 * 1024 * 1024,
+    // Runs in your server with the signed-in user, before the message is sent.
+    store: async (file, { user }) => {
+      if (file.mediaType !== XLSX) return undefined // send it to the model as usual
+      const id = crypto.randomUUID()
+      await bucket.file(`inbox/${user.id}/${id}.xlsx`).save(file.bytes)
+      return id
+    },
+  },
+})
+```
+
+For each file, `store` gets `{ name, mediaType, bytes }` and returns either a reference or `undefined`:
+
+- **A reference** (a string your tools understand): the file is not sent to the platform. The agent gets `<attachment name="…" type="…" ref="…"/>` in its place and passes the reference to your tools. Tell the agent so in its instructions on the platform.
+- **`undefined`**: the file goes to the model as usual, so it must be a type the platform reads.
+
+The user sees the file in the chat either way, in history too; the reference never reaches the browser. If `store` throws, the user is told the file could not be saved, the error is logged, and nothing is sent.
+
+Treat the reference like any other model input: anyone can type a note like that into a message. Your tools must check that the file exists and belongs to the signed-in user before reading it. Keeping each user's files under their own prefix makes that easy. Files you keep are yours to clean up, for example with a lifecycle rule on the bucket. The file travels to your server inside the chat request, base64-encoded, so keep `maxBytes` well under your host's request limit (32 MB on Cloud Run).
 
 ## Session stores
 

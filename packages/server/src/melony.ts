@@ -1,4 +1,5 @@
 import type {
+  AttachmentUpload,
   ListSessionsResponse,
   MelonyEvent,
   Platform,
@@ -14,10 +15,12 @@ import {
   type AttachmentOptions,
   type AttachmentRules,
   attachmentRules,
+  type FileChecks,
   bodyLimit,
   readAttachments,
   readJsonBody,
   RequestError,
+  storeAttachments,
 } from "./attachments.js"
 import {
   clientSafeError,
@@ -91,9 +94,10 @@ export type MelonyOptions<U extends User = User> = AgentOptions & {
   expose?: Expose
   /**
    * Let users attach files (images, text and, on Anthropic, PDFs). Off by default,
-   * and signed-in users only. Files go to the platform with the message; Melony never stores them.
+   * and signed-in users only. Files go to the platform with the message, or to your
+   * own storage with `store`; Melony never stores them.
    */
-  attachments?: true | AttachmentOptions
+  attachments?: true | AttachmentOptions<U>
 }
 
 export type Melony = {
@@ -161,7 +165,7 @@ export type ChatCore<U extends User> = {
   store: SessionStore
   tools: readonly Tool<any, U>[]
   /** Which files a message may carry, or null for none. */
-  attachments?: AttachmentRules | null
+  attachments?: AttachmentRules<U> | null
   expose: Expose
   log: Logger
   /** The caller, or null for a 401. */
@@ -266,11 +270,19 @@ export function chatHandler<U extends User>(core: ChatCore<U>) {
       const isCreate = request.method === "POST" && !sessionId
       const isContinue = request.method === "POST" && record && action === "messages"
       if (isCreate || isContinue) {
-        const input = await readInput(request, core.attachments ?? null)
-        if (input instanceof Response) return input
+        const body = await readInput(request, core.attachments ?? null)
+        if (body instanceof Response) return body
 
         const refused = await core.beforeMessage?.(user, request)
         if (refused) return refused
+        const input: TurnInput = {
+          text: body.text,
+          attachments: await storeAttachments(body.attachments, core.attachments ?? null, {
+            user,
+            signal: request.signal ?? new AbortController().signal,
+            log,
+          }),
+        }
 
         const controller = new AbortController()
         request.signal?.addEventListener("abort", () => controller.abort(), { once: true })
@@ -279,6 +291,7 @@ export function chatHandler<U extends User>(core: ChatCore<U>) {
 
       return json({ error: "Not found" }, 404)
     } catch (error) {
+      if (error instanceof RequestError) return json({ error: error.message }, error.status)
       log("Request failed", error instanceof Error ? error.message : String(error))
       return json({ error: clientSafeError(error) }, 502)
     }
@@ -353,7 +366,8 @@ class SideChannel<T> {
 }
 
 /** The message and its files, or a Response refusing them. */
-async function readInput(request: Request, rules: AttachmentRules | null): Promise<TurnInput | Response> {
+async function readInput(request: Request, rules: FileChecks | null,
+): Promise<{ text: string; attachments: AttachmentUpload[] } | Response> {
   try {
     const body = (await readJsonBody(request, bodyLimit(MAX_MESSAGE_LENGTH, rules))) as {
       message?: unknown

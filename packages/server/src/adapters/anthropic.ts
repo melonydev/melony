@@ -4,7 +4,7 @@ import type {
   BetaManagedAgentsStreamSessionEvents,
 } from "@anthropic-ai/sdk/resources/beta/sessions/events"
 import type { AssistantPart, Attachment, Message, MelonyEvent, ToolCall } from "@melony/core"
-import { attachmentText, isTextAttachment } from "../attachments.js"
+import { attachmentText, isStored, isTextAttachment, readStoredNote, storedNote } from "../attachments.js"
 import { defaultLogger, type Logger, PlatformError } from "../redact.js"
 import type { CustomToolCall, PlatformAdapter, TurnContext, TurnInput } from "./types.js"
 
@@ -344,6 +344,7 @@ type UserContent = Extract<
 /** Files first, then the text: the order Claude reads best. */
 function userContent(input: TurnInput): UserContent[] {
   const blocks: UserContent[] = input.attachments.map((file): UserContent => {
+    if (isStored(file)) return { type: "text", text: storedNote(file) }
     if (file.mediaType.startsWith("image/")) {
       return { type: "image", source: { type: "base64", media_type: file.mediaType, data: file.data } }
     }
@@ -358,8 +359,12 @@ function userContent(input: TurnInput): UserContent[] {
 }
 
 /** The files in a past user message, by name and type only. */
-function userAttachments(content: ReadonlyArray<{ type: string; title?: string | null; source?: unknown }>) {
+function userAttachments(content: ReadonlyArray<{ type: string; title?: string | null; source?: unknown; text?: string }>) {
   return content.flatMap((block): Attachment[] => {
+    if (block.type === "text") {
+      const stored = readStoredNote(block.text ?? "")
+      return stored ? [stored] : []
+    }
     if (block.type !== "image" && block.type !== "document") return []
     const source = (block.source ?? {}) as { media_type?: unknown }
     const mediaType = typeof source.media_type === "string" ? source.media_type : block.type === "image" ? "image" : ""
@@ -387,7 +392,9 @@ export function mapEventsToMessages(events: BetaManagedAgentsSessionEvent[]): Me
     const createdAt = event.processed_at ?? messages.at(-1)?.createdAt ?? ""
 
     if (event.type === "user.message") {
-      const content = blocksToText(event.content.filter((block) => block.type === "text"))
+      const content = blocksToText(
+        event.content.filter((block) => block.type === "text" && !readStoredNote(block.text)),
+      )
       const attachments = userAttachments(event.content)
       if (content || attachments.length) {
         messages.push({ id: event.id, role: "user", content, createdAt, ...(attachments.length ? { attachments } : {}) })

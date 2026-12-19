@@ -1,6 +1,6 @@
 import OpenAI from "openai"
 import type { AssistantPart, Attachment, Message, MelonyEvent, ToolCall, ToolCallStatus } from "@melony/core"
-import { attachmentText } from "../attachments.js"
+import { attachmentText, isStored, readStoredNote, storedNote } from "../attachments.js"
 import { defaultLogger, type Logger, PlatformError } from "../redact.js"
 import type { CustomToolCall, PlatformAdapter, TurnContext, TurnInput } from "./types.js"
 
@@ -428,6 +428,7 @@ const FILE_TEXT = /^<attachment name="([^"]*)" type="([^"]*)">\n([\s\S]*)\n<\/at
 /** Files first, then the text. Images as data URLs; text files as wrapped text. */
 function userContent(input: TurnInput): UserContent[] {
   const parts = input.attachments.map((file): UserContent => {
+    if (isStored(file)) return { type: "input_text", text: storedNote(file) }
     if (file.mediaType.startsWith("image/")) {
       return { type: "input_image", image_url: `data:${file.mediaType};base64,${file.data}` }
     }
@@ -450,7 +451,9 @@ function readUserContent(content: unknown): { content: string; attachments: Atta
     } else if (record?.type === "input_text" || record?.type === "output_text") {
       const text = String(record.text ?? "")
       const file = FILE_TEXT.exec(text)
+      const stored = readStoredNote(text)
       if (file) attachments.push({ name: file[1]!, mediaType: file[2]! })
+      else if (stored) attachments.push(stored)
       else if (text.trim()) texts.push(text)
     }
   }

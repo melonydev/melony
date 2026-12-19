@@ -1,10 +1,14 @@
 import type { AttachmentUpload, Message, MelonyEvent, Platform } from "@melony/core"
+import type { StoredAttachment } from "../attachments.js"
 import type { ToolOutcome } from "../tool.js"
 
 export type CustomToolCall = { id: string; name: string; input: unknown }
 
-/** One user message: text and the files sent with it, already checked by the server. */
-export type TurnInput = { text: string; attachments: AttachmentUpload[] }
+/**
+ * One user message: text and the files sent with it, already checked by the server.
+ * A stored file (`ref`) stays in the customer's storage; the agent gets a note instead.
+ */
+export type TurnInput = { text: string; attachments: (AttachmentUpload | StoredAttachment)[] }
 
 export type TurnContext = {
   /**

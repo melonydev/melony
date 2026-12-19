@@ -28,7 +28,7 @@ export {
 } from "./sessions.js"
 export { PlatformError, type Expose, type Logger } from "./redact.js"
 export type { CustomToolCall, PlatformAdapter, TurnContext, TurnInput } from "./adapters/types.js"
-export type { AttachmentOptions } from "./attachments.js"
+export type { AttachmentOptions, FileToStore } from "./attachments.js"
 export { createAnthropicAdapter, type AnthropicAdapterOptions } from "./adapters/anthropic.js"
 export { createOpenAIAdapter, type OpenAIAdapterOptions } from "./adapters/openai.js"
 export type {

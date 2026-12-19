@@ -9,6 +9,8 @@ const base64 = (text: string) => Buffer.from(text).toString("base64")
 const PNG = { name: "photo.png", mediaType: "image/png", data: base64("not really a png") }
 const CSV = { name: "orders.csv", mediaType: "text/csv", data: base64("id,total\n1,20") }
 const PDF = { name: "invoice.pdf", mediaType: "application/pdf", data: base64("%PDF-1.7") }
+const XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+const XLSX = { name: "invoice-1234.xlsx", mediaType: XLSX_TYPE, data: base64("PK fake sheet") }
 
 const auth = (request: Request) => {
   const id = request.headers.get("x-user")
@@ -43,7 +45,7 @@ function anthropic(attachments?: true | AttachmentOptions) {
   return { fake, handler }
 }
 
-function openai() {
+function openai(attachments: true | AttachmentOptions = true) {
   const fake = fakeOpenAI((sent, push) => {
     if (sent.type !== "agent.session.input.message") return
     for (const event of assistantText("msg_1", "Got it.")) push(event)
@@ -54,7 +56,7 @@ function openai() {
     agentId: "agent_1",
     apiKey: "sk-test",
     auth,
-    attachments: true,
+    attachments,
     adapter: createOpenAIAdapter({ agentId: "agent_1", apiKey: "sk-test", client: fake.client, log: () => {} }),
     log: () => {},
   }).handler()
@@ -188,5 +190,89 @@ describe("attachment checks", () => {
         attachments: true,
       }),
     ).toThrow(/signed-in users only/)
+  })
+})
+
+describe("attachments kept in the customer's storage", () => {
+  const stored: { name: string; text: string; user: string }[] = []
+  const store: AttachmentOptions["store"] = (file, { user }) => {
+    if (file.mediaType !== XLSX_TYPE) return undefined
+    stored.push({ name: file.name, text: Buffer.from(file.bytes).toString(), user: user.id })
+    return "1234"
+  }
+
+  it("hands the file to store and sends the agent a note, not the bytes", async () => {
+    stored.length = 0
+    const { fake, handler } = anthropic({ types: [XLSX_TYPE, "image/png"], store })
+    const sessionId = await startChat(handler, { message: "Process this", attachments: [XLSX, PNG] })
+
+    expect(stored).toEqual([{ name: "invoice-1234.xlsx", text: "PK fake sheet", user: "alice" }])
+    const message = fake.sent.find((event) => event.type === "user.message")!
+    expect(message.content).toEqual([
+      { type: "text", text: `<attachment name="invoice-1234.xlsx" type="${XLSX_TYPE}" ref="1234"/>` },
+      { type: "image", source: { type: "base64", media_type: "image/png", data: PNG.data } },
+      { type: "text", text: "Process this" },
+    ])
+
+    const read = await (await call(handler, "GET", `/sessions/${sessionId}`)).json()
+    expect(read.messages[0]).toMatchObject({
+      role: "user",
+      content: "Process this",
+      attachments: [
+        { name: "invoice-1234.xlsx", mediaType: XLSX_TYPE },
+        { name: "Image", mediaType: "image/png" },
+      ],
+    })
+    expect(JSON.stringify(read)).not.toContain("1234\"")
+  })
+
+  it("works the same on OpenAI", async () => {
+    const { fake, handler } = openai({ types: [XLSX_TYPE], store })
+    const sessionId = await startChat(handler, { message: "", attachments: [XLSX] })
+
+    const sent = fake.sent.find((event) => event.type === "agent.session.input.message")!
+    const content = (sent.input as { content: unknown }[])[0]!.content
+    expect(content).toEqual([
+      { type: "input_text", text: `<attachment name="invoice-1234.xlsx" type="${XLSX_TYPE}" ref="1234"/>` },
+    ])
+    const read = await (await call(handler, "GET", `/sessions/${sessionId}`)).json()
+    expect(read.messages[0]).toMatchObject({ content: "", attachments: [{ name: "invoice-1234.xlsx", mediaType: XLSX_TYPE }] })
+  })
+
+  it("refuses a type the platform cannot read when store does not keep it", async () => {
+    const { fake, handler } = anthropic({ types: [XLSX_TYPE], store: () => undefined })
+    const response = await call(handler, "POST", "/sessions", { message: "Hi", attachments: [XLSX] })
+    expect(response.status).toBe(415)
+    expect(fake.sent).toHaveLength(0)
+  })
+
+  it("answers with a plain error when store fails, and sends nothing", async () => {
+    const logged: unknown[] = []
+    const fake = fakeAnthropic(() => {})
+    const options = { agentId: "agent_1", apiKey: "sk-test", environmentId: "env_1" }
+    const handler = createMelony({
+      platform: "anthropic",
+      ...options,
+      auth,
+      attachments: {
+        types: [XLSX_TYPE],
+        store: () => {
+          throw new Error("bucket gs://secret-bucket denied")
+        },
+      },
+      adapter: createAnthropicAdapter({ ...options, client: fake.client, log: () => {} }),
+      log: (...args) => logged.push(args),
+    }).handler()
+
+    const response = await call(handler, "POST", "/sessions", { message: "Hi", attachments: [XLSX] })
+    expect(response.status).toBe(502)
+    expect(await response.json()).toEqual({ error: "invoice-1234.xlsx could not be saved. Try again." })
+    expect(logged).toHaveLength(1)
+    expect(fake.sent).toHaveLength(0)
+  })
+
+  it("still refuses types the customer did not list", async () => {
+    const { handler } = anthropic({ types: [XLSX_TYPE], store })
+    expect((await call(handler, "POST", "/sessions", { message: "Hi", attachments: [PDF] })).status).toBe(415)
   })
 })

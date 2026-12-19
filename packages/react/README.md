@@ -19,6 +19,8 @@ import { ATTACHMENT_TYPES, MelonyChat } from "@melony/react"
 <MelonyChat endpoint="/api/assistant" attachments={{ accept: ATTACHMENT_TYPES.anthropic }} />
 ```
 
+If the server keeps some files in your own storage (`attachments.store`), add those types to `accept` too, and the same `maxBytes`.
+
 Theme it by overriding `--melony-*` variables on `.melony`. Dark mode follows a `.dark` class on an ancestor, or `data-theme="dark"` on the chat.
 
 ## Building blocks
