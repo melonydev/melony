@@ -1,4 +1,4 @@
-export { MelonyChat, type MelonyChatProps } from "./melony-chat.js"
+export { ChatHistory, ChatScroll, MelonyChat, type MelonyChatProps } from "./melony-chat.js"
 export {
   useChat,
   type ChatMessage,

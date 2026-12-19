@@ -1,5 +1,11 @@
 # @melony/server
 
+## 0.11.0
+
+### Patch Changes
+
+- @melony/core@0.11.0
+
 ## 0.10.0
 
 ### Minor Changes

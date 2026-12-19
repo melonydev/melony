@@ -1,6 +1,6 @@
 {
   "name": "@melony/core",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "description": "Shared event, message and tool types for the Melony SDK.",
   "keywords": [
     "melony",

@@ -1,5 +1,15 @@
 # @melony/react
 
+## 0.11.0
+
+### Minor Changes
+
+- Export `ChatScroll` and `ChatHistory`, so an app can build the chat from parts: its own header, history where it wants it, its own empty state. `MelonyChat` is now made of the same parts. The README has a "Building blocks" section.
+
+### Patch Changes
+
+- @melony/core@0.11.0
+
 ## 0.10.0
 
 ### Minor Changes

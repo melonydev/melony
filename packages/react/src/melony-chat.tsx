@@ -1,9 +1,8 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react"
-import type { SessionSummary } from "@melony/core"
 import { Composer, type ComposerAttachments } from "./composer.js"
 import { AlertIcon, BackIcon, HistoryIcon, NewChatIcon } from "./icons.js"
 import { ChatMessages, type StatusText } from "./messages.js"
-import { useChat, type UseChatOptions } from "./use-chat.js"
+import { useChat, type ChatMessage, type UseChat, type UseChatOptions } from "./use-chat.js"
 
 export type MelonyChatProps = UseChatOptions & {
   /** Shown in the header and greeting. */
@@ -40,27 +39,10 @@ export function MelonyChat({
   const [showHistory, setShowHistory] = useState(false)
   const isBusy = chat.status !== "ready"
 
-  // History loads once per open, from the click. A failure shows "Try again"
-  // instead of retrying, so a down server never gets a stream of requests.
-  const openHistory = () => {
-    setShowHistory(true)
-    void chat.loadSessions()
-  }
-
   let body: ReactNode
   if (showHistory) {
     body = (
-      <History
-        sessions={chat.sessions}
-        isLoading={chat.isLoadingSessions}
-        error={chat.sessionsError}
-        onRetry={() => void chat.loadSessions()}
-        activeId={chat.sessionId}
-        onOpen={(id) => {
-          chat.openSession(id)
-          setShowHistory(false)
-        }}
-      />
+      <ChatHistory chat={chat} onOpen={() => setShowHistory(false)} />
     )
   } else if (chat.error && !chat.messages.length) {
     body = <Notice message={chat.error} />
@@ -75,7 +57,7 @@ export function MelonyChat({
     )
   } else {
     body = (
-      <ScrollArea dependency={chat.messages}>
+      <ChatScroll messages={chat.messages}>
         <ChatMessages
           messages={chat.messages}
           isWaiting={isBusy}
@@ -84,7 +66,7 @@ export function MelonyChat({
           statusText={statusText}
           agentName={title}
         />
-      </ScrollArea>
+      </ChatScroll>
     )
   }
 
@@ -108,7 +90,7 @@ export function MelonyChat({
           <button
             type="button"
             className="melony-icon-button"
-            onClick={openHistory}
+            onClick={() => setShowHistory(true)}
             disabled={isBusy}
             aria-label="Previous chats"
             title="Previous chats"
@@ -150,15 +132,18 @@ export function MelonyChat({
   )
 }
 
-/** Follows new content while the reader is at the bottom; leaves them alone once they scroll up. */
-function ScrollArea({ dependency, children }: { dependency: unknown; children: ReactNode }) {
+/**
+ * The scrolling message area. Follows new content while the reader is at the bottom and
+ * leaves them alone once they scroll up. Put it in a flex column with a height.
+ */
+export function ChatScroll({ messages, children }: { messages: ChatMessage[]; children: ReactNode }) {
   const ref = useRef<HTMLDivElement | null>(null)
   const pinned = useRef(true)
 
   useLayoutEffect(() => {
     const node = ref.current
     if (node && pinned.current) node.scrollTop = node.scrollHeight
-  }, [dependency])
+  }, [messages])
 
   return (
     <div
@@ -174,27 +159,33 @@ function ScrollArea({ dependency, children }: { dependency: unknown; children: R
   )
 }
 
-function History({
-  sessions,
-  isLoading,
-  error,
-  onRetry,
-  activeId,
+/**
+ * The list of the user's previous chats. Loads the list once when it appears; a failure shows
+ * "Try again" instead of retrying, so a down server never gets a stream of requests.
+ * Picking a chat opens it, then calls `onOpen`.
+ */
+export function ChatHistory({
+  chat,
   onOpen,
 }: {
-  sessions?: SessionSummary[]
-  isLoading: boolean
-  error?: string
-  onRetry: () => void
-  activeId?: string
-  onOpen: (id: string) => void
+  chat: Pick<UseChat, "sessions" | "isLoadingSessions" | "sessionsError" | "loadSessions" | "sessionId" | "openSession">
+  onOpen?: (sessionId: string) => void
 }) {
+  const { sessions, isLoadingSessions: isLoading, sessionsError: error, loadSessions } = chat
+  const loaded = useRef(false)
+  // Before paint, so a reopened list never flashes last time's chats.
+  useLayoutEffect(() => {
+    if (loaded.current) return
+    loaded.current = true
+    void loadSessions()
+  }, [loadSessions])
+
   if (error && !isLoading) {
     return (
       <div className="melony-center melony-notice" role="alert">
         <AlertIcon />
         <p>{error}</p>
-        <button type="button" className="melony-retry" onClick={onRetry}>
+        <button type="button" className="melony-retry" onClick={() => void loadSessions()}>
           Try again
         </button>
       </div>
@@ -210,8 +201,11 @@ function History({
         <li key={session.id}>
           <button
             type="button"
-            onClick={() => onOpen(session.id)}
-            aria-current={session.id === activeId ? "true" : undefined}
+            onClick={() => {
+              chat.openSession(session.id)
+              onOpen?.(session.id)
+            }}
+            aria-current={session.id === chat.sessionId ? "true" : undefined}
           >
             <span className="melony-history-row">
               <span className="melony-history-title">{session.title || "New chat"}</span>
