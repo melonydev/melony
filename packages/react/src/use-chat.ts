@@ -37,6 +37,8 @@ export type UseChat = {
   status: ChatStatus
   /** What the agent is doing right now, from a running tool's `label`. */
   activity: string | undefined
+  /** The platform says the model is reasoning right now. */
+  thinking: boolean
   /** A failure loading a chat or the history; reply errors live on the message. */
   error: string | undefined
   isLoadingMessages: boolean
@@ -63,6 +65,7 @@ export function useChat(options: UseChatOptions): UseChat {
   const [sessionId, setSessionIdState] = useState<string | undefined>(options.initialSessionId)
   const [status, setStatus] = useState<ChatStatus>("ready")
   const [activity, setActivity] = useState<string>()
+  const [thinking, setThinking] = useState(false)
   const [error, setError] = useState<string>()
   const [isLoadingMessages, setIsLoadingMessages] = useState(Boolean(options.initialSessionId))
   const [sessions, setSessions] = useState<SessionSummary[]>()
@@ -205,6 +208,7 @@ export function useChat(options: UseChatOptions): UseChat {
               else running.delete(event.callId)
               setActivity([...running.values()].at(-1))
             }
+            if (event.type === "thinking") setThinking(event.active)
             if (builder.apply(event)) writeAssistant()
           })
         } catch (cause) {
@@ -215,6 +219,7 @@ export function useChat(options: UseChatOptions): UseChat {
           if (abortRef.current === controller) abortRef.current = null
           setStatus("ready")
           setActivity(undefined)
+          setThinking(false)
         }
       })()
     },
@@ -228,6 +233,7 @@ export function useChat(options: UseChatOptions): UseChat {
     abortRef.current = null
     setStatus("ready")
     setActivity(undefined)
+    setThinking(false)
     const id = sessionRef.current
     if (id) void request(`/sessions/${encodeURIComponent(id)}/cancel`, { method: "POST" }).catch(() => {})
   }, [request])
@@ -258,6 +264,7 @@ export function useChat(options: UseChatOptions): UseChat {
     sessionId,
     status,
     activity,
+    thinking,
     error,
     isLoadingMessages,
     send,

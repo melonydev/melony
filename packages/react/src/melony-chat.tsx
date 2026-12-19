@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from "react"
 import type { SessionSummary } from "@melony/core"
 import { Composer, type ComposerAttachments } from "./composer.js"
 import { AlertIcon, BackIcon, HistoryIcon, NewChatIcon } from "./icons.js"
-import { ChatMessages } from "./messages.js"
+import { ChatMessages, type StatusText } from "./messages.js"
 import { useChat, type UseChatOptions } from "./use-chat.js"
 
 export type MelonyChatProps = UseChatOptions & {
@@ -19,6 +19,8 @@ export type MelonyChatProps = UseChatOptions & {
   className?: string
   /** Show the attach button. Match the server's `attachments` option. Off by default. */
   attachments?: ComposerAttachments
+  /** Replaces "Working" and "Thinking" beside the dots, e.g. to translate them. */
+  statusText?: StatusText
 }
 
 /** A complete chat: header, history, messages and composer. Import "@melony/react/styles.css". */
@@ -31,6 +33,7 @@ export function MelonyChat({
   autoFocus = false,
   className,
   attachments,
+  statusText,
   ...options
 }: MelonyChatProps) {
   const chat = useChat(options)
@@ -73,7 +76,14 @@ export function MelonyChat({
   } else {
     body = (
       <ScrollArea dependency={chat.messages}>
-        <ChatMessages messages={chat.messages} isWaiting={isBusy} activity={chat.activity} agentName={title} />
+        <ChatMessages
+          messages={chat.messages}
+          isWaiting={isBusy}
+          activity={chat.activity}
+          thinking={chat.thinking}
+          statusText={statusText}
+          agentName={title}
+        />
       </ScrollArea>
     )
   }

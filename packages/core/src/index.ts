@@ -35,6 +35,8 @@ export type MelonyEvent =
   | { type: "tool"; tool: ToolCall }
   /** A custom tool with a `label` started (the label) or finished (null). Sent to every browser. */
   | { type: "activity"; callId: string; label: string | null }
+  /** The platform says the model started or stopped reasoning. The state only, never the reasoning. Sent to every browser. */
+  | { type: "thinking"; active: boolean }
   | { type: "turn"; outcome: "completed" | "failed" | "cancelled" }
   | { type: "error"; message: string }
 

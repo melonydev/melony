@@ -4,7 +4,7 @@ import type { Message, MelonyEvent } from "@melony/core"
 export type Expose = {
   /** Tool names, inputs and results. A tool's own `label` is always shown while it runs. */
   tools?: boolean
-  /** Platform reasoning summaries. */
+  /** Platform reasoning summaries. Whether the model is thinking right now is always shown. */
   reasoning?: boolean
 }
 

@@ -5,16 +5,24 @@ import type { ToolCall } from "@melony/core"
 import { AlertIcon, ChevronIcon, FileIcon } from "./icons.js"
 import type { ChatMessage } from "./use-chat.js"
 
+/** Shown beside the dots: a running tool's label first, then "Thinking", then "Working". */
+export type StatusText = { working?: string; thinking?: string }
+
 export function ChatMessages({
   messages,
   isWaiting,
   activity,
+  thinking = false,
+  statusText,
   agentName,
 }: {
   messages: ChatMessage[]
   isWaiting: boolean
-  /** A running tool's label, shown beside the dots. */
+  /** A running tool's label. */
   activity?: string
+  /** The platform says the model is reasoning. */
+  thinking?: boolean
+  statusText?: StatusText
   agentName: string
 }) {
   return (
@@ -49,11 +57,9 @@ export function ChatMessages({
           <span />
           <span />
           <span />
-          {activity ? (
-            <span className="melony-activity">{activity}</span>
-          ) : (
-            <span className="melony-sr-only">{agentName} is thinking</span>
-          )}
+          <span className="melony-activity">
+            {activity || (thinking ? (statusText?.thinking ?? "Thinking") : (statusText?.working ?? "Working"))}
+          </span>
         </div>
       ) : null}
     </div>

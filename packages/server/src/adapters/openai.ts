@@ -255,6 +255,10 @@ export function mapOpenAIEvent(record: JsonRecord): MelonyEvent[] {
     case "agent.session.turn.item.added":
     case "agent.session.turn.item.done": {
       const item = asRecord(record.item)
+      if (item?.type === "reasoning") {
+        events.push({ type: "thinking", active: record.type === "agent.session.turn.item.added" })
+        break
+      }
       const tool = item ? itemToTool(item) : null
       if (tool) events.push({ type: "tool", tool })
       break

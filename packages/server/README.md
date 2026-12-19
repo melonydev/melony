@@ -43,7 +43,7 @@ For more than an identity check, `auth` also takes an object: `{ user, handle?, 
 
 `input` is a zod schema. `run(input, { user, sessionId, signal })` may return a string or any JSON value. Throwing sends an error result to the agent; it never crashes the turn. Add the same tool to your agent on the platform (`toolDefinitions(tools, platform)` prints it).
 
-`label` is optional text for end users, such as `"Checking your orders"`. The chat shows it beside the thinking dots while the tool runs, so a slow tool doesn't look stuck. It is sent to every browser, visitors included, whatever `expose` says, so write it as copy: no internal names. The tool's name, input and result stay hidden unless `expose.tools` is on.
+`label` is optional text for end users, such as `"Checking your orders"`. The chat shows it beside the thinking dots while the tool runs, so a slow tool doesn't look stuck. It is sent to every browser, visitors included, whatever `expose` says, so write it as copy: no internal names. The tool's name, input and result stay hidden unless `expose.tools` is on. Without a running label, the chat says "Thinking" while the platform reports the model is reasoning and "Working" otherwise; only that state is sent, never the reasoning.
 
 ## How the tool loop works (Claude Managed Agents)
 

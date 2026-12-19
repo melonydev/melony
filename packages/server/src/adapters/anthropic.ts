@@ -39,7 +39,7 @@ export type AnthropicAdapterOptions = {
 }
 
 type StreamEvent = BetaManagedAgentsStreamSessionEvents | BetaManagedAgentsSessionEvent
-type TurnState = { interrupted: boolean }
+type TurnState = { interrupted: boolean; thinking: boolean }
 
 export function createAnthropicAdapter(options: AnthropicAdapterOptions): PlatformAdapter {
   const log = options.log ?? defaultLogger
@@ -72,7 +72,7 @@ export function createAnthropicAdapter(options: AnthropicAdapterOptions): Platfo
     // Open the stream first: it only carries events emitted after it opens.
     let stream: AsyncIterable<StreamEvent> & { controller: AbortController }
     try {
-      stream = await api.beta.sessions.events.stream(sessionId, { event_deltas: ["agent.message"] })
+      stream = await api.beta.sessions.events.stream(sessionId, { event_deltas: ["agent.message", "agent.thinking"] })
     } catch (error) {
       return fail(error)
     }
@@ -117,7 +117,7 @@ export function createAnthropicAdapter(options: AnthropicAdapterOptions): Platfo
       return fail(error)
     }
 
-    const state: TurnState = { interrupted: false }
+    const state: TurnState = { interrupted: false, thinking: false }
     try {
       for await (const event of stream) {
         for (const mapped of mapAnthropicEvent(event, state)) {
@@ -211,6 +211,19 @@ export function mapAnthropicEvent(event: StreamEvent, state: TurnState): MelonyE
     case "session.status_running":
     case "session.status_rescheduled":
       return [{ type: "status", status: "in_progress" }]
+
+    // A thinking preview is start-only: the agent.thinking event (or, if the
+    // request ends early, its span.model_request_end) closes it.
+    case "event_start":
+      if (event.event.type !== "agent.thinking" || state.thinking) return []
+      state.thinking = true
+      return [{ type: "thinking", active: true }]
+
+    case "agent.thinking":
+    case "span.model_request_end":
+      if (!state.thinking) return []
+      state.thinking = false
+      return [{ type: "thinking", active: false }]
 
     case "event_delta":
       if (event.delta.type !== "content_delta" || event.delta.content.type !== "text") return []
