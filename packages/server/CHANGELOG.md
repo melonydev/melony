@@ -1,5 +1,16 @@
 # @melony/server
 
+## 0.13.0
+
+### Minor Changes
+
+- 9836215: Widget tools: `defineTool({ widget: "order", ... })` sends the tool's successful result to the browser, and `widgets={{ order: OrderCard }}` on `MelonyChat` or `ChatMessages` draws it in the reply with your own component. Components get `{ data, send, latest }`, which is enough for suggested-reply buttons. A reopened chat draws widgets again from the results the platform kept.
+
+### Patch Changes
+
+- Updated dependencies [9836215]
+  - @melony/core@0.13.0
+
 ## 0.12.0
 
 ### Minor Changes
