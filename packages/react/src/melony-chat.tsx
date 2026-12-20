@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react"
 import { Composer, type ComposerAttachments } from "./composer.js"
 import { AlertIcon, BackIcon, HistoryIcon, NewChatIcon } from "./icons.js"
-import { ChatMessages, type StatusText } from "./messages.js"
+import { ChatMessages, type StatusText, type Widgets } from "./messages.js"
 import { useChat, type ChatMessage, type UseChat, type UseChatOptions } from "./use-chat.js"
 
 export type MelonyChatProps = UseChatOptions & {
@@ -20,6 +20,8 @@ export type MelonyChatProps = UseChatOptions & {
   attachments?: ComposerAttachments
   /** Replaces "Working" and "Thinking" beside the dots, e.g. to translate them. */
   statusText?: StatusText
+  /** Your components for widget tools, by the tool's `widget` name. */
+  widgets?: Widgets
 }
 
 /** A complete chat: header, history, messages and composer. Import "@melony/react/styles.css". */
@@ -33,6 +35,7 @@ export function MelonyChat({
   className,
   attachments,
   statusText,
+  widgets,
   ...options
 }: MelonyChatProps) {
   const chat = useChat(options)
@@ -65,6 +68,8 @@ export function MelonyChat({
           thinking={chat.thinking}
           statusText={statusText}
           agentName={title}
+          widgets={widgets}
+          send={chat.send}
         />
       </ChatScroll>
     )

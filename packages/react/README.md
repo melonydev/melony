@@ -62,6 +62,33 @@ const busy = chat.status !== "ready"
 - `chat.openSession` does nothing while a reply is coming. `chat.newChat` stops the reply first.
 - Show `chat.isLoadingMessages` and `chat.error` your own way.
 
+## Widgets
+
+A server tool with `widget: "order"` puts its result in the reply. Register a component under that name; it gets `{ data, send, latest }`:
+
+```tsx
+import type { WidgetProps } from "@melony/react"
+
+function OrderCard({ data }: WidgetProps<{ id: string; total: number }>) {
+  return <div className="order-card">Order {data.id}: {data.total} €</div>
+}
+
+/** Suggested replies: buttons until the user answers. */
+function NextSteps({ data, send, latest }: WidgetProps<{ options: string[] }>) {
+  if (!latest) return null
+  return data.options.map((text) => <button key={text} onClick={() => send(text)}>{text}</button>)
+}
+
+<MelonyChat endpoint="/api/assistant" widgets={{ order: OrderCard, "next-steps": NextSteps }} />
+// or, from parts:
+<ChatMessages messages={chat.messages} widgets={widgets} send={chat.send} /* … */ />
+```
+
+- `data` is the tool's result as the agent got it. Check its shape: a reopened chat passes what the tool returned back then.
+- `send(text)` sends a message as the user. `latest` is true while the widget's reply is the last message.
+- A widget with no registered component isn't shown, and one that throws shows nothing instead of breaking the chat.
+- Style widgets yourself. The website [widget](../widget) has no way to register components, so it shows none.
+
 ## `useChat(options)`
 
 Headless state for your own UI: `messages`, `status` (`ready` | `submitted` | `streaming`), `sessionId`, `send(text, attachments?)`, `stop`, `newChat`, `openSession`, `sessions`, `loadSessions`, `error`, plus `activity` (a running tool's label) and `thinking` (the platform says the model is reasoning).

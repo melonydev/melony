@@ -241,6 +241,12 @@
   gap: 8px;
 }
 
+/* Your widget's own markup and styles; this only keeps it inside the reply. */
+.melony-widget {
+  min-width: 0;
+  max-width: 100%;
+}
+
 .melony-markdown {
   overflow-wrap: anywhere;
 }

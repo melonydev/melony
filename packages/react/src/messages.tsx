@@ -1,9 +1,21 @@
-import { memo } from "react"
+import { Component, memo, type ComponentType, type ReactNode } from "react"
 import Markdown from "react-markdown"
 import remarkGfm from "remark-gfm"
 import type { ToolCall } from "@melony/core"
 import { AlertIcon, ChevronIcon, FileIcon } from "./icons.js"
 import type { ChatMessage } from "./use-chat.js"
+
+/** What a widget component gets. `data` is its tool's result, as the agent got it. */
+export type WidgetProps<Data = unknown> = {
+  data: Data
+  /** Sends text as the user's next message. Does nothing while a reply is coming. */
+  send: (text: string) => void
+  /** True while this widget's reply is the last message, e.g. to hide suggestions once the user answers. */
+  latest: boolean
+}
+
+/** Your components, by the `widget` name a server tool gives. */
+export type Widgets = Record<string, ComponentType<WidgetProps<any>>>
 
 /** Shown beside the dots: a running tool's label first, then "Thinking", then "Working". */
 export type StatusText = { working?: string; thinking?: string }
@@ -15,6 +27,8 @@ export function ChatMessages({
   thinking = false,
   statusText,
   agentName,
+  widgets,
+  send,
 }: {
   messages: ChatMessage[]
   isWaiting: boolean
@@ -24,6 +38,10 @@ export function ChatMessages({
   thinking?: boolean
   statusText?: StatusText
   agentName: string
+  /** Components for widget tools, by name. A widget with no component here is not shown. */
+  widgets?: Widgets
+  /** Lets widgets send a message, usually `chat.send`. */
+  send?: (text: string) => void
 }) {
   return (
     <div className="melony-messages">
@@ -49,6 +67,9 @@ export function ChatMessages({
             message={message}
             agentName={agentName}
             isStreaming={isWaiting && index === messages.length - 1}
+            latest={index === messages.length - 1}
+            widgets={widgets}
+            send={send}
           />
         ),
       )}
@@ -70,10 +91,16 @@ function AssistantMessage({
   message,
   agentName,
   isStreaming,
+  latest,
+  widgets,
+  send,
 }: {
   message: ChatMessage
   agentName: string
   isStreaming: boolean
+  latest: boolean
+  widgets?: Widgets
+  send?: (text: string) => void
 }) {
   const tools = new Map((message.tools ?? []).map((tool) => [tool.callId, tool]))
   const parts = message.parts?.length
@@ -101,6 +128,16 @@ function AssistantMessage({
           const tool = tools.get(part.callId)
           return tool ? <ToolCallBlock key={`tool:${part.callId}`} tool={tool} /> : null
         }
+        if (part.type === "widget") {
+          const Widget = widgets?.[part.name]
+          return Widget ? (
+            <div key={`widget:${part.callId}`} className="melony-widget melony-rise">
+              <WidgetBoundary>
+                <Widget data={part.data} send={send ?? noop} latest={latest} />
+              </WidgetBoundary>
+            </div>
+          ) : null
+        }
         return part.text.trim() ? <MarkdownText key={`text:${part.id ?? index}`} text={part.text} /> : null
       })}
       {message.error ? (
@@ -111,6 +148,19 @@ function AssistantMessage({
       ) : null}
     </div>
   )
+}
+
+const noop = () => {}
+
+/** A widget that throws (say, on an old chat's data) shows nothing instead of breaking the chat. */
+class WidgetBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  override state = { failed: false }
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+  override render() {
+    return this.state.failed ? null : this.props.children
+  }
 }
 
 const MarkdownText = memo(function MarkdownText({ text }: { text: string }) {

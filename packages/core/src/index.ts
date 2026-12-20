@@ -37,13 +37,17 @@ export type MelonyEvent =
   | { type: "activity"; callId: string; label: string | null }
   /** The platform says the model started or stopped reasoning. The state only, never the reasoning. Sent to every browser. */
   | { type: "thinking"; active: boolean }
+  /** A custom tool with a `widget` finished: its result, for the customer's own component. Sent to every browser. */
+  | { type: "widget"; callId: string; name: string; data: unknown }
   | { type: "turn"; outcome: "completed" | "failed" | "cancelled" }
   | { type: "error"; message: string }
 
-/** Assistant content in arrival order: reasoning summaries, tool calls, and text. */
+/** Assistant content in arrival order: reasoning summaries, tool calls, widgets, and text. */
 export type AssistantPart =
   | { type: "thought"; id?: string; thought: string }
   | { type: "tool"; callId: string }
+  /** A widget tool's result, drawn by the customer's component registered under `name`. */
+  | { type: "widget"; callId: string; name: string; data: unknown }
   | { type: "text"; id?: string; text: string }
 
 /** A file attached to a user message, as the chat shows it. The file itself stays on the platform. */

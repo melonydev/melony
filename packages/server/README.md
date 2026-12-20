@@ -39,11 +39,25 @@ The [widget](../widget) sends the token from `window.MelonyChat.getToken` or `da
 
 For more than an identity check, `auth` also takes an object: `{ user, handle?, beforeMessage?, anonymous? }`. `handle(request, next)` wraps every request (CORS, extra routes); `beforeMessage` may refuse a message with a Response; `anonymous: true` forces replies only. `visitors()` is built this way.
 
-## `defineTool({ name, description, label?, input, run })`
+## `defineTool({ name, description, label?, widget?, input, run })`
 
 `input` is a zod schema. `run(input, { user, sessionId, signal })` may return a string or any JSON value. Throwing sends an error result to the agent; it never crashes the turn. Add the same tool to your agent on the platform (`toolDefinitions(tools, platform)` prints it).
 
 `label` is optional text for end users, such as `"Checking your orders"`. The chat shows it beside the thinking dots while the tool runs, so a slow tool doesn't look stuck. It is sent to every browser, visitors included, whatever `expose` says, so write it as copy: no internal names. The tool's name, input and result stay hidden unless `expose.tools` is on. Without a running label, the chat says "Thinking" while the platform reports the model is reasoning and "Working" otherwise; only that state is sent, never the reasoning.
+
+`widget` puts the tool's result in the chat, drawn by your own component of that name (`widgets` in [@melony/react](../react)). When the tool succeeds, the browser gets `{ name, data }`: `data` is the result as the agent got it, parsed from JSON. Nothing else about the call is sent. A reopened chat draws it again from the result the platform kept, so Melony stores nothing new. The result reaches every browser, visitors included, whatever `expose` says, so return only what the user may see.
+
+```ts
+defineTool({
+  name: "show_order",
+  description: "Shows one of the user's orders as a card.",
+  widget: "order",
+  input: z.object({ orderId: z.string() }),
+  run: ({ orderId }, { user }) => orders.get(user.id, orderId),
+})
+```
+
+Suggested replies are a widget too: a tool whose input is the options (say, at most 3 strings), which returns them, and a component that shows them as buttons while it is `latest`. Tell the agent when to call it in its instructions on the platform. Each call costs one more model step in the turn.
 
 ## How the tool loop works (Claude Managed Agents)
 

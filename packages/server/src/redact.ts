@@ -32,6 +32,7 @@ export function visibleMessages(messages: Message[], expose: Expose): Message[] 
       visible.parts = message.parts?.filter(
         (part) =>
           part.type === "text" ||
+          part.type === "widget" ||
           (part.type === "tool" && expose.tools) ||
           (part.type === "thought" && expose.reasoning),
       )

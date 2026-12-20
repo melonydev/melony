@@ -16,6 +16,8 @@ export type Tool<Input = unknown, U extends User = User> = {
   description: string
   /** Shown to the user while the tool runs, e.g. "Checking your orders". */
   label?: string
+  /** Sends the result to the browser, to be drawn by the chat's component of this name. */
+  widget?: string
   input: z.ZodType<Input>
   run: (input: Input, context: ToolContext<U>) => unknown | Promise<unknown>
   // Reserved: `needsApproval` will let a person approve a call before it runs.
@@ -34,6 +36,12 @@ export function defineTool<Schema extends z.ZodType, U extends User = User>(tool
    * e.g. "Checking your orders". Written for end users, and shown to visitors too.
    */
   label?: string
+  /**
+   * Optional. When the tool succeeds, its result goes to the browser and the chat draws it
+   * with your component registered under this name (`widgets` in @melony/react). The result
+   * reaches every browser, visitors included, so return only what the user may see.
+   */
+  widget?: string
   input: Schema
   run: (input: z.output<Schema>, context: ToolContext<U>) => unknown | Promise<unknown>
 }): Tool<z.output<Schema>, U> {
@@ -42,6 +50,9 @@ export function defineTool<Schema extends z.ZodType, U extends User = User>(tool
   }
   if (tool.label !== undefined && !tool.label.trim()) {
     throw new Error(`Tool "${tool.name}" has an empty label. Leave it out instead.`)
+  }
+  if (tool.widget !== undefined && !tool.widget.trim()) {
+    throw new Error(`Tool "${tool.name}" has an empty widget name. Leave it out instead.`)
   }
   return tool as unknown as Tool<z.output<Schema>, U>
 }
@@ -98,4 +109,14 @@ function stringify(value: unknown) {
   if (value === undefined || value === null) return "(no output)"
   if (typeof value === "string") return value || "(no output)"
   return JSON.stringify(value)
+}
+
+/** A tool result as the browser gets it: JSON when it parses, else the text. */
+export function widgetData(output: unknown): unknown {
+  if (typeof output !== "string") return output ?? null
+  try {
+    return JSON.parse(output)
+  } catch {
+    return output
+  }
 }

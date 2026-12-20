@@ -8,8 +8,8 @@ export {
   type UseChatOptions,
 } from "./use-chat.js"
 export { Composer, type ComposerAttachments } from "./composer.js"
-export { ChatMessages, type StatusText } from "./messages.js"
+export { ChatMessages, type StatusText, type WidgetProps, type Widgets } from "./messages.js"
 export { AssistantMessageBuilder } from "./assistant-message.js"
 export { readSse } from "./sse.js"
 export { ATTACHMENT_TYPES, DEFAULT_ATTACHMENT_BYTES, MAX_ATTACHMENTS } from "@melony/core"
-export type { Attachment, AttachmentUpload, Message, MelonyEvent, SessionSummary, ToolCall } from "@melony/core"
+export type { AssistantPart, Attachment, AttachmentUpload, Message, MelonyEvent, SessionSummary, ToolCall } from "@melony/core"

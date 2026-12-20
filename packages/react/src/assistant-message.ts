@@ -54,6 +54,14 @@ export class AssistantMessageBuilder {
         }
         return true
       }
+      case "widget": {
+        // Takes the place of its tool call, as it does in a reopened chat.
+        const widget = { type: "widget" as const, callId: event.callId, name: event.name, data: event.data }
+        const index = this.parts.findIndex((part) => part.type === "tool" && part.callId === event.callId)
+        if (index === -1) this.parts.push(widget)
+        else this.parts[index] = widget
+        return true
+      }
       case "error":
         this.error = event.message
         return true

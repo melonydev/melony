@@ -1,6 +1,8 @@
 import type {
+  AssistantPart,
   AttachmentUpload,
   ListSessionsResponse,
+  Message,
   MelonyEvent,
   Platform,
   ReadSessionResponse,
@@ -32,7 +34,7 @@ import {
 } from "./redact.js"
 import { MemorySessionStore, type SessionRecord, type SessionStore } from "./sessions.js"
 import { json, sseResponse } from "./sse.js"
-import { executeTool, type Tool, toolDefinitions } from "./tool.js"
+import { executeTool, type Tool, toolDefinitions, widgetData } from "./tool.js"
 
 /** Which agent to connect to, and how. */
 export type AgentOptions = {
@@ -208,10 +210,16 @@ export function chatHandler<U extends User>(core: ChatCore<U>) {
       const id = sessionId
       const activity = new SideChannel<MelonyEvent>()
       const runTool = async (call: { id: string; name: string; input: unknown }) => {
-        const label = tools.find((tool) => tool.name === call.name)?.label
+        const tool = tools.find((candidate) => candidate.name === call.name)
+        const label = tool?.label
         if (label) activity.push({ type: "activity", callId: call.id, label })
         try {
-          return await executeTool(tools, call, { user, sessionId: id, signal }, log)
+          const outcome = await executeTool(tools, call, { user, sessionId: id, signal }, log)
+          if (tool?.widget && !outcome.isError) {
+            // Parsed from the text the agent got, so a reopened chat draws the same thing.
+            activity.push({ type: "widget", callId: call.id, name: tool.widget, data: widgetData(outcome.output) })
+          }
+          return outcome
         } finally {
           if (label) activity.push({ type: "activity", callId: call.id, label: null })
         }
@@ -258,7 +266,7 @@ export function chatHandler<U extends User>(core: ChatCore<U>) {
       }
 
       if (request.method === "GET" && record && !action) {
-        const messages = visibleMessages(await adapter.listMessages(record.id), expose)
+        const messages = visibleMessages(withWidgets(await adapter.listMessages(record.id), tools), expose)
         return json({ session: toSummary(record), messages } satisfies ReadSessionResponse)
       }
 
@@ -382,6 +390,24 @@ async function readInput(request: Request, rules: FileChecks | null,
     if (error instanceof RequestError) return json({ error: error.message }, error.status)
     throw error
   }
+}
+
+/** In history, a widget tool's call becomes its widget, drawn from the result the platform kept. */
+export function withWidgets(messages: Message[], tools: readonly Tool<any, any>[]): Message[] {
+  const widgets = new Map(tools.flatMap((tool) => (tool.widget ? [[tool.name, tool.widget] as const] : [])))
+  if (!widgets.size) return messages
+  return messages.map((message) => {
+    if (!message.parts || !message.tools) return message
+    const calls = new Map(message.tools.map((tool) => [tool.callId, tool]))
+    const parts = message.parts.map((part): AssistantPart => {
+      if (part.type !== "tool") return part
+      const call = calls.get(part.callId)
+      const name = call && widgets.get(call.name)
+      if (!call || !name || call.status !== "completed" || call.error) return part
+      return { type: "widget", callId: part.callId, name, data: widgetData(call.output) }
+    })
+    return { ...message, parts }
+  })
 }
 
 function toSummary({ id, title, preview, createdAt, updatedAt }: SessionRecord): SessionSummary {
