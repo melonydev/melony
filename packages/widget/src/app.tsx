@@ -1,5 +1,6 @@
 import { MelonyChat } from "@melony/react"
 import styles from "@melony/react/styles.css?inline"
+import { useState } from "react"
 import { createRoot } from "react-dom/client"
 
 // The chat panel. The loader (embed/v1.js) calls mount() on first open, with
@@ -38,13 +39,45 @@ export function mount(config: MountConfig) {
       subtitle={config.subtitle || undefined}
       initialSessionId={caller.lastSession()}
       onSessionChange={caller.rememberSession}
+      headerActions={<ExpandButton panel={config.panel} />}
     />,
   )
 }
 
+/** Switches the panel between its usual size and a large one. Phones are already full screen. */
+function ExpandButton({ panel }: { panel: HTMLElement }) {
+  const [expanded, setExpanded] = useState(false)
+  const label = expanded ? "Make smaller" : "Make larger"
+  return (
+    <button
+      type="button"
+      className="melony-icon-button melony-expand"
+      onClick={() => setExpanded(panel.classList.toggle("expanded"))}
+      aria-label={label}
+      title={label}
+    >
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        {expanded ? (
+          <path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7" />
+        ) : (
+          <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />
+        )}
+      </svg>
+    </button>
+  )
+}
+
+// The loader places the panel; this only makes it larger when expanded,
+// leaving room for the launcher below it.
 const PANEL_CSS = `
 .melony-widget { height: 100%; display: flex; flex-direction: column; }
 .melony-widget > .melony { flex: 1; min-height: 0; height: 100%; border: 0; border-radius: 0; }
+@media (min-width: 481px) {
+  .panel.expanded { width: min(800px, calc(100vw - 40px)); height: calc(100vh - 108px); }
+}
+@media (max-width: 480px) {
+  .melony-expand { display: none; }
+}
 `
 
 /**

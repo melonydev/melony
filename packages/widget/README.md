@@ -34,6 +34,8 @@ With `data-token-url`, the request goes to your own site with its cookies, so yo
 | `data-position` | `right` | `right` or `left` |
 | `data-color` | `#0f0f11` | Launcher colour |
 
+On larger screens, a button in the header makes the panel larger (up to 800px wide and almost full height) and back. On phones the panel is always full screen.
+
 `window.MelonyChat.open()`, `.close()` and `.toggle()` control it from your page. `window.MelonyChat.getToken` may be set at any time before the chat is first opened.
 
 ## Serving the files

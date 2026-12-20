@@ -22,6 +22,8 @@ export type MelonyChatProps = UseChatOptions & {
   statusText?: StatusText
   /** Your components for widget tools, by the tool's `widget` name. */
   widgets?: Widgets
+  /** Extra buttons at the end of the header, e.g. an expand button. */
+  headerActions?: ReactNode
 }
 
 /** A complete chat: header, history, messages and composer. Import "@melony/react/styles.css". */
@@ -36,6 +38,7 @@ export function MelonyChat({
   attachments,
   statusText,
   widgets,
+  headerActions,
   ...options
 }: MelonyChatProps) {
   const chat = useChat(options)
@@ -118,6 +121,7 @@ export function MelonyChat({
             <NewChatIcon />
           </button>
         ) : null}
+        {headerActions}
       </header>
 
       <div className="melony-body">{body}</div>
