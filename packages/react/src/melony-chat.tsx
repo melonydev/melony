@@ -9,6 +9,8 @@ export type MelonyChatProps = UseChatOptions & {
   title?: string
   /** Small line under the title. */
   subtitle?: string
+  /** An image URL for the agent, such as your logo: shown beside the title and in the greeting. */
+  avatarUrl?: string
   placeholder?: string
   /** Replaces the default greeting on an empty chat. */
   greeting?: ReactNode
@@ -30,6 +32,7 @@ export type MelonyChatProps = UseChatOptions & {
 export function MelonyChat({
   title = "Assistant",
   subtitle,
+  avatarUrl,
   placeholder,
   greeting,
   hint = "AI can make mistakes. Check important info.",
@@ -57,6 +60,7 @@ export function MelonyChat({
   } else if (!chat.messages.length) {
     body = greeting ?? (
       <div className="melony-center melony-greeting melony-rise">
+        <Avatar src={avatarUrl} size="large" />
         <h2>Hi, I’m {title}</h2>
         <p>Ask me anything.</p>
       </div>
@@ -89,10 +93,13 @@ export function MelonyChat({
             <h1 className="melony-title">Previous chats</h1>
           </>
         ) : (
-          <div className="melony-heading">
-            <h1 className="melony-title">{title}</h1>
-            {subtitle ? <p className="melony-subtitle">{subtitle}</p> : null}
-          </div>
+          <>
+            <Avatar src={avatarUrl} />
+            <div className="melony-heading">
+              <h1 className="melony-title">{title}</h1>
+              {subtitle ? <p className="melony-subtitle">{subtitle}</p> : null}
+            </div>
+          </>
         )}
         {!showHistory ? (
           <button
@@ -225,6 +232,17 @@ export function ChatHistory({
         </li>
       ))}
     </ul>
+  )
+}
+
+/** The agent's image, or nothing: no image, or one that fails to load, leaves the title alone. */
+function Avatar({ src, size }: { src?: string; size?: "large" }) {
+  const [failed, setFailed] = useState<string | null>(null)
+  if (!src || failed === src) return null
+  return (
+    <span className={size === "large" ? "melony-avatar melony-avatar-large" : "melony-avatar"} aria-hidden="true">
+      <img src={src} alt="" draggable={false} onError={() => setFailed(src)} />
+    </span>
   )
 }
 

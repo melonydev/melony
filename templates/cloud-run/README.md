@@ -75,7 +75,7 @@ Before `</body>`:
 <script src="https://YOUR-SERVICE-URL/embed/v1.js" data-title="Ask us" async></script>
 ```
 
-Options: `data-title`, `data-subtitle`, `data-theme` (light, dark, system), `data-position` (right, left), `data-color`. For visitors it only works on origins listed in `ORIGINS`.
+Options: `data-title`, `data-subtitle`, `data-avatar` (your logo's URL), `data-theme` (light, dark, system), `data-position` (right, left), `data-color`. For visitors it only works on origins listed in `ORIGINS`.
 
 **Signed-in users** also give the widget a token from your login, one of two ways:
 

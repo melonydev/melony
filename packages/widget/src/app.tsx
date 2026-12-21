@@ -14,6 +14,8 @@ type MountConfig = {
   tokenUrl?: string
   title: string
   subtitle?: string
+  /** The agent's image, from data-avatar. */
+  avatarUrl?: string
   dark: boolean
   root: ShadowRoot
   panel: HTMLElement
@@ -37,6 +39,7 @@ export function mount(config: MountConfig) {
       credentials="omit"
       title={config.title}
       subtitle={config.subtitle || undefined}
+      avatarUrl={config.avatarUrl}
       initialSessionId={caller.lastSession()}
       onSessionChange={caller.rememberSession}
       headerActions={<ExpandButton panel={config.panel} />}

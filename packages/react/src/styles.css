@@ -108,6 +108,40 @@
   white-space: nowrap;
 }
 
+/* The agent's image. The 30% corner and inset hairline match melony-chat's agent tile,
+   so white or black logos keep an edge on either theme. */
+.melony-avatar {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  overflow: hidden;
+  border-radius: 30%;
+  background: var(--melony-muted);
+}
+
+.melony-avatar::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--melony-foreground) 10%, transparent);
+  pointer-events: none;
+}
+
+.melony-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.melony-avatar-large {
+  width: 48px;
+  height: 48px;
+  margin-bottom: 8px;
+}
+
 .melony-subtitle {
   margin: 0;
   font-size: 12px;

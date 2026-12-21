@@ -30,6 +30,7 @@ With `data-token-url`, the request goes to your own site with its cookies, so yo
 | `data-token-url` | | Signed-in users: your route that answers POST with `{ token }` |
 | `data-title` | `Chat` | Header title |
 | `data-subtitle` | | Line under the title |
+| `data-avatar` | | Image URL for the agent, such as your logo: beside the title and in the greeting |
 | `data-theme` | `light` | `light`, `dark` or `system` |
 | `data-position` | `right` | `right` or `left` |
 | `data-color` | `#0f0f11` | Launcher colour |

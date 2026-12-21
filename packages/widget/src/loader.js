@@ -19,6 +19,8 @@
  *                  { token }, sent with your site's cookies
  *   data-title     shown in the chat header (default: Chat)
  *   data-subtitle  small line under the title
+ *   data-avatar    an image URL for the agent, such as your logo, beside the
+ *                  title and in the greeting
  *   data-theme     light | dark | system   (default: light)
  *   data-position  right | left            (default: right)
  *   data-color     launcher colour, any CSS colour (default: #0f0f11)
@@ -44,6 +46,7 @@
   var tokenUrl = script.getAttribute("data-token-url") || ""
   var title = script.getAttribute("data-title") || "Chat"
   var subtitle = script.getAttribute("data-subtitle") || ""
+  var avatar = script.getAttribute("data-avatar") || ""
   var theme = script.getAttribute("data-theme") || "light"
   var side = script.getAttribute("data-position") === "left" ? "left" : "right"
   var color = script.getAttribute("data-color") || "#0f0f11"
@@ -131,6 +134,7 @@
       tokenUrl: tokenUrl ? new URL(tokenUrl, window.location.href).href : undefined,
       title: title,
       subtitle: subtitle,
+      avatarUrl: avatar ? new URL(avatar, window.location.href).href : undefined,
       dark: dark,
       root: root,
       panel: panel,
