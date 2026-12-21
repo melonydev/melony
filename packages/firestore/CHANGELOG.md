@@ -1,5 +1,11 @@
 # @melony/firestore
 
+## 0.15.0
+
+### Patch Changes
+
+- @melony/server@0.15.0
+
 ## 0.14.0
 
 ### Patch Changes

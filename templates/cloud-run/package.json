@@ -10,9 +10,9 @@
   },
   "dependencies": {
     "@hono/node-server": "^2.1.11",
-    "@melony/firestore": "^0.14.0",
-    "@melony/server": "^0.14.0",
-    "@melony/widget": "^0.14.0",
+    "@melony/firestore": "^0.15.0",
+    "@melony/server": "^0.15.0",
+    "@melony/widget": "^0.15.0",
     "firebase-admin": "^14.6.0",
     "hono": "^5.0.2",
     "zod": "^4.6.7"
