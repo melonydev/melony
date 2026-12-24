@@ -3,6 +3,7 @@ import Markdown from "react-markdown"
 import remarkGfm from "remark-gfm"
 import type { ToolCall } from "@melony/core"
 import { AlertIcon, ChevronIcon, FileIcon } from "./icons.js"
+import { useTranslate } from "./translate.js"
 import type { ChatMessage } from "./use-chat.js"
 
 /** What a widget component gets. `data` is its tool's result, as the agent got it. */
@@ -43,14 +44,15 @@ export function ChatMessages({
   /** Lets widgets send a message, usually `chat.send`. */
   send?: (text: string) => void
 }) {
+  const t = useTranslate()
   return (
     <div className="melony-messages">
       {messages.map((message, index) =>
         message.role === "user" ? (
           <div key={message.id} className="melony-user melony-rise">
-            <h3 className="melony-sr-only">You said:</h3>
+            <h3 className="melony-sr-only">{t("You said:")}</h3>
             {message.attachments?.length ? (
-              <ul className="melony-files melony-user-files" aria-label="Attached files">
+              <ul className="melony-files melony-user-files" aria-label={t("Attached files")}>
                 {message.attachments.map((file, i) => (
                   <li key={`${file.name}-${i}`} className="melony-file">
                     <FileIcon />
@@ -79,7 +81,7 @@ export function ChatMessages({
           <span />
           <span />
           <span className="melony-activity">
-            {activity || (thinking ? (statusText?.thinking ?? "Thinking") : (statusText?.working ?? "Working"))}
+            {activity || (thinking ? (statusText?.thinking ?? t("Thinking")) : (statusText?.working ?? t("Working")))}
           </span>
         </div>
       ) : null}
@@ -102,6 +104,7 @@ function AssistantMessage({
   widgets?: Widgets
   send?: (text: string) => void
 }) {
+  const t = useTranslate()
   const tools = new Map((message.tools ?? []).map((tool) => [tool.callId, tool]))
   const parts = message.parts?.length
     ? message.parts
@@ -111,14 +114,14 @@ function AssistantMessage({
 
   return (
     <div className="melony-assistant" aria-busy={isStreaming || undefined}>
-      <h3 className="melony-sr-only">{agentName} said:</h3>
+      <h3 className="melony-sr-only">{t("{name} said:", { name: agentName })}</h3>
       {parts.map((part, index) => {
         if (part.type === "thought") {
           return part.thought.trim() ? (
             <details key={`thought:${part.id ?? index}`} className="melony-disclosure melony-rise">
               <summary>
                 <ChevronIcon />
-                <span>{isStreaming ? "Thinking…" : "Thought summary"}</span>
+                <span>{t(isStreaming ? "Thinking…" : "Thought summary")}</span>
               </summary>
               <div className="melony-disclosure-body melony-pre">{part.thought}</div>
             </details>
@@ -143,7 +146,7 @@ function AssistantMessage({
       {message.error ? (
         <div role="alert" className="melony-error melony-rise">
           <AlertIcon />
-          <span>{message.error}</span>
+          <span>{t(message.error)}</span>
         </div>
       ) : null}
     </div>
@@ -194,8 +197,9 @@ function shortLink(href: string) {
 }
 
 function ToolCallBlock({ tool }: { tool: ToolCall }) {
+  const t = useTranslate()
   const failed = tool.status === "failed" || Boolean(tool.error)
-  const label = failed ? "Failed" : tool.status === "in_progress" ? "Running" : "Done"
+  const label = t(failed ? "Failed" : tool.status === "in_progress" ? "Running" : "Done")
   const input = format(tool.arguments)
   const output = format(tool.output)
   return (
@@ -208,9 +212,9 @@ function ToolCallBlock({ tool }: { tool: ToolCall }) {
         </span>
       </summary>
       <div className="melony-disclosure-body">
-        {input ? <Payload label="Input" value={input} /> : null}
-        {failed && tool.error ? <Payload label="Error" value={tool.error} /> : null}
-        {output && !(failed && output === tool.error) ? <Payload label="Result" value={output} /> : null}
+        {input ? <Payload label={t("Input")} value={input} /> : null}
+        {failed && tool.error ? <Payload label={t("Error")} value={tool.error} /> : null}
+        {output && !(failed && output === tool.error) ? <Payload label={t("Result")} value={output} /> : null}
       </div>
     </details>
   )

@@ -9,7 +9,7 @@ import "@melony/react/styles.css"
 <MelonyChat endpoint="/api/assistant" title="Assistant" />
 ```
 
-Give it a parent with a height; it fills it. Props: `endpoint`, `title`, `subtitle`, `avatarUrl` (an image for the agent, such as your logo, beside the title and in the greeting), `placeholder`, `greeting`, `hint`, `autoFocus`, `className`, `attachments`, `statusText` (replaces "Working" and "Thinking" beside the dots, e.g. `{ working: "…", thinking: "…" }`), `headerActions` (extra buttons at the end of the header), plus every `useChat` option (`headers` for auth tokens, `credentials`, `initialSessionId`, `onSessionChange`, `onEvent`, `fetch`).
+Give it a parent with a height; it fills it. Props: `endpoint`, `title`, `subtitle`, `avatarUrl` (an image for the agent, such as your logo, beside the title and in the greeting), `placeholder`, `greeting`, `hint`, `autoFocus`, `className`, `attachments`, `statusText` (replaces "Working" and "Thinking" beside the dots, e.g. `{ working: "…", thinking: "…" }`), `headerActions` (extra buttons at the end of the header), `translations` (the chat's own text in another language, by its English text, e.g. `{ "New chat": "Nouveau chat" }`), plus every `useChat` option (`headers` for auth tokens, `credentials`, `lang`, `initialSessionId`, `onSessionChange`, `onEvent`, `fetch`).
 
 To let users attach files (paperclip, paste or drop), turn on `attachments` on the server and pass the same types here:
 

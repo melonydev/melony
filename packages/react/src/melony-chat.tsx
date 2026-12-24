@@ -1,7 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react"
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { Composer, type ComposerAttachments } from "./composer.js"
 import { AlertIcon, BackIcon, HistoryIcon, NewChatIcon } from "./icons.js"
 import { ChatMessages, type StatusText, type Widgets } from "./messages.js"
+import { translate, TranslationsContext, useTranslate, type Translations } from "./translate.js"
 import { useChat, type ChatMessage, type UseChat, type UseChatOptions } from "./use-chat.js"
 
 export type MelonyChatProps = UseChatOptions & {
@@ -22,6 +23,8 @@ export type MelonyChatProps = UseChatOptions & {
   attachments?: ComposerAttachments
   /** Replaces "Working" and "Thinking" beside the dots, e.g. to translate them. */
   statusText?: StatusText
+  /** The chat's own text in another language, by its English text. Set `lang` with it, for dates. */
+  translations?: Translations
   /** Your components for widget tools, by the tool's `widget` name. */
   widgets?: Widgets
   /** Extra buttons at the end of the header, e.g. an expand button. */
@@ -35,16 +38,20 @@ export function MelonyChat({
   avatarUrl,
   placeholder,
   greeting,
-  hint = "AI can make mistakes. Check important info.",
+  hint,
   autoFocus = false,
   className,
   attachments,
   statusText,
+  translations,
   widgets,
   headerActions,
   ...options
 }: MelonyChatProps) {
   const chat = useChat(options)
+  const { lang } = options
+  const language = useMemo(() => ({ lang, translations }), [lang, translations])
+  const t = (text: string, values?: Record<string, string>) => translate(translations, text, values)
   const [showHistory, setShowHistory] = useState(false)
   const isBusy = chat.status !== "ready"
 
@@ -64,17 +71,17 @@ export function MelonyChat({
       <ChatHistory chat={chat} onOpen={() => setShowHistory(false)} />
     )
   } else if (chat.error && !chat.messages.length) {
-    body = <Notice message={chat.error} />
+    body = <Notice message={t(chat.error)} />
   } else if (chat.isLoadingMessages && !chat.messages.length) {
-    body = <div className="melony-center melony-spinner" role="status" aria-label="Loading chat" />
+    body = <div className="melony-center melony-spinner" role="status" aria-label={t("Loading chat")} />
   } else if (!chat.messages.length) {
     body = (
       <div className="melony-scroll melony-empty">
         {greeting ?? (
           <div className="melony-center melony-greeting melony-rise">
             <Avatar src={avatarUrl} size="large" />
-            <h2>Hi, I’m {title}</h2>
-            <p>Ask me anything.</p>
+            <h2>{t("Hi, I’m {title}", { title })}</h2>
+            <p>{t("Ask me anything.")}</p>
           </div>
         )}
         <ChatStarters starters={chat.starters} send={chat.send} />
@@ -98,68 +105,70 @@ export function MelonyChat({
   }
 
   return (
-    <section className={["melony", className].filter(Boolean).join(" ")} aria-label={title}>
-      <header className="melony-header">
-        {showHistory ? (
-          <>
-            <button type="button" className="melony-icon-button" onClick={() => setShowHistory(false)} aria-label="Back to chat">
-              <BackIcon />
+    <TranslationsContext.Provider value={language}>
+      <section className={["melony", className].filter(Boolean).join(" ")} aria-label={title} lang={lang}>
+        <header className="melony-header">
+          {showHistory ? (
+            <>
+              <button type="button" className="melony-icon-button" onClick={() => setShowHistory(false)} aria-label={t("Back to chat")}>
+                <BackIcon />
+              </button>
+              <h1 className="melony-title">{t("Previous chats")}</h1>
+            </>
+          ) : (
+            <>
+              <Avatar src={avatarUrl} />
+              <div className="melony-heading">
+                <h1 className="melony-title">{title}</h1>
+                {subtitle ? <p className="melony-subtitle">{subtitle}</p> : null}
+              </div>
+            </>
+          )}
+          {!showHistory ? (
+            <button
+              type="button"
+              className="melony-icon-button"
+              onClick={() => setShowHistory(true)}
+              disabled={isBusy}
+              aria-label={t("Previous chats")}
+              title={t("Previous chats")}
+            >
+              <HistoryIcon />
             </button>
-            <h1 className="melony-title">Previous chats</h1>
-          </>
-        ) : (
-          <>
-            <Avatar src={avatarUrl} />
-            <div className="melony-heading">
-              <h1 className="melony-title">{title}</h1>
-              {subtitle ? <p className="melony-subtitle">{subtitle}</p> : null}
-            </div>
-          </>
-        )}
+          ) : null}
+          {chat.sessionId || chat.messages.length || showHistory ? (
+            <button
+              type="button"
+              className="melony-icon-button"
+              onClick={() => {
+                chat.newChat()
+                setShowHistory(false)
+              }}
+              disabled={isBusy}
+              aria-label={t("New chat")}
+              title={t("New chat")}
+            >
+              <NewChatIcon />
+            </button>
+          ) : null}
+          {headerActions}
+        </header>
+
+        <div className="melony-body">{body}</div>
+
         {!showHistory ? (
-          <button
-            type="button"
-            className="melony-icon-button"
-            onClick={() => setShowHistory(true)}
-            disabled={isBusy}
-            aria-label="Previous chats"
-            title="Previous chats"
-          >
-            <HistoryIcon />
-          </button>
+          <Composer
+            onSubmit={chat.send}
+            onStop={chat.stop}
+            status={chat.status}
+            placeholder={placeholder ?? t("Message {title}", { title })}
+            autoFocus={autoFocus}
+            hint={hint === undefined ? t("AI can make mistakes. Check important info.") : hint}
+            attachments={attachments}
+          />
         ) : null}
-        {chat.sessionId || chat.messages.length || showHistory ? (
-          <button
-            type="button"
-            className="melony-icon-button"
-            onClick={() => {
-              chat.newChat()
-              setShowHistory(false)
-            }}
-            disabled={isBusy}
-            aria-label="New chat"
-            title="New chat"
-          >
-            <NewChatIcon />
-          </button>
-        ) : null}
-        {headerActions}
-      </header>
-
-      <div className="melony-body">{body}</div>
-
-      {!showHistory ? (
-        <Composer
-          onSubmit={chat.send}
-          onStop={chat.stop}
-          status={chat.status}
-          placeholder={placeholder ?? `Message ${title}`}
-          autoFocus={autoFocus}
-          hint={hint}
-          attachments={attachments}
-        />
-      ) : null}
-    </section>
+      </section>
+    </TranslationsContext.Provider>
   )
 }
 
@@ -219,6 +228,8 @@ export function ChatHistory({
   onOpen?: (sessionId: string) => void
 }) {
   const { sessions, isLoadingSessions: isLoading, sessionsError: error, loadSessions } = chat
+  const t = useTranslate()
+  const { lang } = useContext(TranslationsContext)
   const loaded = useRef(false)
   // Before paint, so a reopened list never flashes last time's chats.
   useLayoutEffect(() => {
@@ -231,17 +242,17 @@ export function ChatHistory({
     return (
       <div className="melony-center melony-notice" role="alert">
         <AlertIcon />
-        <p>{error}</p>
+        <p>{t(error)}</p>
         <button type="button" className="melony-retry" onClick={() => void loadSessions()}>
-          Try again
+          {t("Try again")}
         </button>
       </div>
     )
   }
   if (isLoading || !sessions) {
-    return <div className="melony-center melony-spinner" role="status" aria-label="Loading chats" />
+    return <div className="melony-center melony-spinner" role="status" aria-label={t("Loading chats")} />
   }
-  if (!sessions.length) return <Notice message="No previous chats yet." quiet />
+  if (!sessions.length) return <Notice message={t("No previous chats yet.")} quiet />
   return (
     <ul className="melony-history melony-rise">
       {sessions.map((session) => (
@@ -255,8 +266,8 @@ export function ChatHistory({
             aria-current={session.id === chat.sessionId ? "true" : undefined}
           >
             <span className="melony-history-row">
-              <span className="melony-history-title">{session.title || "New chat"}</span>
-              <span className="melony-history-date">{shortDate(session.updatedAt)}</span>
+              <span className="melony-history-title">{session.title || t("New chat")}</span>
+              <span className="melony-history-date">{shortDate(session.updatedAt, lang)}</span>
             </span>
             <span className="melony-history-preview">{session.preview}</span>
           </button>
@@ -286,15 +297,18 @@ function Notice({ message, quiet = false }: { message: string; quiet?: boolean }
   )
 }
 
-function shortDate(value: string) {
+function shortDate(value: string, lang: string | undefined) {
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return ""
   const now = new Date()
+  // Chrome has no dates in some languages, such as Georgian, and would write them in English: digits only then.
+  const digits = Boolean(lang && !Intl.DateTimeFormat.supportedLocalesOf(lang).length)
+  const locale = digits ? "en-GB" : lang
   if (date.toDateString() === now.toDateString()) {
-    return date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })
+    return date.toLocaleTimeString(locale, { hour: "numeric", minute: "2-digit" })
   }
-  return date.toLocaleDateString(undefined, {
-    month: "short",
+  return date.toLocaleDateString(locale, {
+    month: digits ? "2-digit" : "short",
     day: "numeric",
     ...(date.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }),
   })

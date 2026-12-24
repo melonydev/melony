@@ -1,4 +1,4 @@
-import { MelonyChat } from "@melony/react"
+import { MelonyChat, useTranslate, type Translations } from "@melony/react"
 import styles from "@melony/react/styles.css?inline"
 import { useState } from "react"
 import { createRoot } from "react-dom/client"
@@ -17,6 +17,9 @@ type MountConfig = {
   /** The agent's image, from data-avatar. */
   avatarUrl?: string
   dark: boolean
+  /** From window.MelonyChat: the chat's language, and its text in that language. */
+  lang?: string
+  translations?: Translations
   root: ShadowRoot
   panel: HTMLElement
 }
@@ -40,6 +43,8 @@ export function mount(config: MountConfig) {
       title={config.title}
       subtitle={config.subtitle || undefined}
       avatarUrl={config.avatarUrl}
+      lang={config.lang}
+      translations={config.translations}
       initialSessionId={caller.lastSession()}
       onSessionChange={caller.rememberSession}
       headerActions={<ExpandButton panel={config.panel} />}
@@ -50,7 +55,7 @@ export function mount(config: MountConfig) {
 /** Switches the panel between its usual size and a large one. Phones are already full screen. */
 function ExpandButton({ panel }: { panel: HTMLElement }) {
   const [expanded, setExpanded] = useState(false)
-  const label = expanded ? "Make smaller" : "Make larger"
+  const label = useTranslate()(expanded ? "Make smaller" : "Make larger")
   return (
     <button
       type="button"

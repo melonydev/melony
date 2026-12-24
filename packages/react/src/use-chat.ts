@@ -23,6 +23,8 @@ export type UseChatOptions = {
   endpoint: string
   /** Extra headers, e.g. your auth token. A function is called per request. */
   headers?: HeadersOption
+  /** The chat's language, e.g. "ka". Defaults to the page's `<html lang>`. The server's starters get it. */
+  lang?: string
   /** Defaults to "same-origin", so your session cookie is sent. */
   credentials?: RequestCredentials
   /** Open this session on mount. */
@@ -149,7 +151,7 @@ export function useChat(options: UseChatOptions): UseChat {
 
   const loadStarters = useCallback(async () => {
     try {
-      const lang = document.documentElement.lang
+      const lang = optionsRef.current.lang || document.documentElement.lang
       const response = await request(`/starters${lang ? `?lang=${encodeURIComponent(lang)}` : ""}`)
       if (response.ok) setStarters(((await response.json()) as StartersResponse).starters)
     } catch {

@@ -10,6 +10,7 @@ import {
 } from "react"
 import { type AttachmentUpload, DEFAULT_ATTACHMENT_BYTES, MAX_ATTACHMENTS } from "@melony/core"
 import { ArrowUpIcon, CloseIcon, FileIcon, PaperclipIcon, StopIcon } from "./icons.js"
+import { useTranslate } from "./translate.js"
 import type { ChatStatus } from "./use-chat.js"
 
 const MAX_HEIGHT = 240
@@ -40,7 +41,7 @@ export function Composer({
   onSubmit,
   onStop,
   status,
-  placeholder = "Message",
+  placeholder: givenPlaceholder,
   disabled = false,
   autoFocus = false,
   hint,
@@ -55,6 +56,8 @@ export function Composer({
   hint?: ReactNode
   attachments?: ComposerAttachments
 }) {
+  const t = useTranslate()
+  const placeholder = givenPlaceholder ?? t("Message")
   const id = useId()
   const [value, setValue] = useState("")
   const [files, setFiles] = useState<AttachmentUpload[]>([])
@@ -93,19 +96,19 @@ export function Composer({
     const room = MAX_ATTACHMENTS - files.length
     const chosen = [...list]
     const problems: string[] = []
-    if (chosen.length > room) problems.push(`Attach up to ${MAX_ATTACHMENTS} files.`)
+    if (chosen.length > room) problems.push(t("Attach up to {count} files.", { count: String(MAX_ATTACHMENTS) }))
 
     const accepted = chosen.slice(0, Math.max(room, 0)).filter((file) => {
       if (!attachments.accept.includes(mediaType(file, attachments.accept))) {
-        problems.push(`${file.name}: this file type is not supported.`)
+        problems.push(t("{name}: this file type is not supported.", { name: file.name }))
         return false
       }
       if (!file.size) {
-        problems.push(`${file.name} is empty.`)
+        problems.push(t("{name} is empty.", { name: file.name }))
         return false
       }
       if (file.size > maxBytes) {
-        problems.push(`${file.name} is larger than ${Math.round(maxBytes / (1024 * 1024))} MB.`)
+        problems.push(t("{name} is larger than {size} MB.", { name: file.name, size: String(Math.round(maxBytes / (1024 * 1024))) }))
         return false
       }
       return true
@@ -124,7 +127,7 @@ export function Composer({
       )
       setFiles((current) => [...current, ...read].slice(0, MAX_ATTACHMENTS))
     } catch {
-      setFileError("A file could not be read.")
+      setFileError(t("A file could not be read."))
     } finally {
       setReading((count) => count - 1)
     }
@@ -156,7 +159,7 @@ export function Composer({
         onDrop={onDrop}
       >
         {files.length ? (
-          <ul className="melony-files" aria-label="Attached files">
+          <ul className="melony-files" aria-label={t("Attached files")}>
             {files.map((file, index) => (
               <li key={`${file.name}-${index}`} className="melony-file">
                 <FileIcon />
@@ -164,7 +167,7 @@ export function Composer({
                 <button
                   type="button"
                   className="melony-file-remove"
-                  aria-label={`Remove ${file.name}`}
+                  aria-label={t("Remove {name}", { name: file.name })}
                   onClick={(event) => {
                     event.stopPropagation()
                     setFiles((current) => current.filter((_, i) => i !== index))
@@ -214,19 +217,19 @@ export function Composer({
                   event.stopPropagation()
                   picker.current?.click()
                 }}
-                aria-label="Attach files"
-                title="Attach files"
+                aria-label={t("Attach files")}
+                title={t("Attach files")}
               >
                 <PaperclipIcon />
               </button>
             </>
           ) : null}
           {isBusy ? (
-            <button type="button" className="melony-send" onClick={onStop} aria-label="Stop" title="Stop">
+            <button type="button" className="melony-send" onClick={onStop} aria-label={t("Stop")} title={t("Stop")}>
               <StopIcon />
             </button>
           ) : (
-            <button type="submit" className="melony-send" disabled={!canSend} aria-label="Send" title="Send">
+            <button type="submit" className="melony-send" disabled={!canSend} aria-label={t("Send")} title={t("Send")}>
               <ArrowUpIcon />
             </button>
           )}

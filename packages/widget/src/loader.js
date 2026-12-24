@@ -25,6 +25,10 @@
  *   data-position  right | left            (default: right)
  *   data-color     launcher colour, any CSS colour (default: #0f0f11)
  *
+ * Another language: set window.MelonyChat = { lang, translations } before this
+ * script. translations gives the chat's own text by its English text; text that
+ * isn't listed stays in English.
+ *
  * Draws a chat button. On first open it loads the chat panel (embed/v1/app.js)
  * into a shadow root, so the page's styles and the chat never touch.
  * Also exposes window.MelonyChat.open() / .close() / .toggle().
@@ -36,6 +40,11 @@
   // Settings the page set before this script ran, such as getToken.
   var preset = window.MelonyChat || {}
 
+  function t(text) {
+    var all = preset.translations
+    return all && Object.prototype.hasOwnProperty.call(all, text) ? all[text] : text
+  }
+
   var script = document.currentScript || document.querySelector('script[src*="/embed/v1.js"]')
   if (!script) return
 
@@ -44,7 +53,7 @@
   var appUrl = new URL("v1/app.js", scriptUrl).href
   var endpoint = (script.getAttribute("data-endpoint") || base + "/api/assistant").replace(/\/+$/, "")
   var tokenUrl = script.getAttribute("data-token-url") || ""
-  var title = script.getAttribute("data-title") || "Chat"
+  var title = script.getAttribute("data-title") || t("Chat")
   var subtitle = script.getAttribute("data-subtitle") || ""
   var avatar = script.getAttribute("data-avatar") || ""
   var theme = script.getAttribute("data-theme") || "light"
@@ -56,6 +65,7 @@
 
   var host = document.createElement("div")
   host.setAttribute("data-melony-chat", "")
+  if (preset.lang) host.lang = preset.lang
   var root = host.attachShadow({ mode: "open" })
 
   // Motion is kept quiet: short ease-out fades and a 1–2px lift, nothing more.
@@ -105,7 +115,7 @@
   var launcher = document.createElement("button")
   launcher.type = "button"
   launcher.className = "launcher"
-  launcher.setAttribute("aria-label", "Open chat")
+  launcher.setAttribute("aria-label", t("Open chat"))
   launcher.setAttribute("aria-expanded", "false")
   launcher.setAttribute("aria-controls", "melony-panel")
   launcher.innerHTML =
@@ -136,6 +146,8 @@
       subtitle: subtitle,
       avatarUrl: avatar ? new URL(avatar, window.location.href).href : undefined,
       dark: dark,
+      lang: preset.lang,
+      translations: preset.translations,
       root: root,
       panel: panel,
     }
@@ -145,11 +157,11 @@
     tag.async = true
     tag.onload = function () {
       if (window.MelonyWidgetApp) window.MelonyWidgetApp.mount(config)
-      else showNotice("The chat could not load.")
+      else showNotice(t("The chat could not load."))
     }
     tag.onerror = function () {
       mounted = false
-      showNotice("The chat could not load. Check your connection and try again.")
+      showNotice(t("The chat could not load. Check your connection and try again."))
     }
     document.head.appendChild(tag)
   }
@@ -159,7 +171,7 @@
     isOpen = true
     wrap.className = "open"
     launcher.setAttribute("aria-expanded", "true")
-    launcher.setAttribute("aria-label", "Close chat")
+    launcher.setAttribute("aria-label", t("Close chat"))
     window.setTimeout(function () {
       var input = root.querySelector("textarea")
       if (isOpen && input) input.focus()
@@ -170,7 +182,7 @@
     isOpen = false
     wrap.className = ""
     launcher.setAttribute("aria-expanded", "false")
-    launcher.setAttribute("aria-label", "Open chat")
+    launcher.setAttribute("aria-label", t("Open chat"))
   }
 
   function toggle() {

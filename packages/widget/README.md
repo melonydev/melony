@@ -37,6 +37,14 @@ With `data-token-url`, the request goes to your own site with its cookies, so yo
 
 Example questions for an empty chat come from the server, not the script tag: see [`starters`](../server#starters). They can depend on who is signed in and on the page's `<html lang>`, and changing them needs no change on the website.
 
+**Another language.** Set the chat's language and text before the script. `translations` gives the chat's own text by its English text, including error messages from the server; text that isn't listed stays in English. Keep `{title}` and other `{names}` as they are. The agent still answers in whatever language its instructions say.
+
+```html
+<script>
+  window.MelonyChat = { lang: "fr", translations: { "New chat": "Nouveau chat", "Hi, I’m {title}": "Bonjour, je suis {title}" } }
+</script>
+```
+
 On larger screens, a button in the header makes the panel larger (up to 800px wide and almost full height) and back. On phones the panel is always full screen.
 
 `window.MelonyChat.open()`, `.close()` and `.toggle()` control it from your page. `window.MelonyChat.getToken` may be set at any time before the chat is first opened.
