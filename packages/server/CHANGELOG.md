@@ -1,5 +1,15 @@
 # @melony/server
 
+## 0.18.0
+
+### Minor Changes
+
+- f00dd3c: Different instructions and tools per user: `instructions: (user) => string` on `createMelony` gives a user's new chats their own instructions, and `tools` may now be a function of the user. Both replace the agent's own for that chat only; the agent on the platform never changes. Which tools may run is checked again on every message. Works on both platforms. Nothing changes when they are not set.
+
+### Patch Changes
+
+- @melony/core@0.18.0
+
 ## 0.17.0
 
 ### Patch Changes

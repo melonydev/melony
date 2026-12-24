@@ -1,6 +1,6 @@
 {
   "name": "@melony/server",
-  "version": "0.17.0",
+  "version": "0.18.0",
   "description": "Run a hosted agent behind your own server: one key, your users, your tools.",
   "keywords": [
     "melony",
