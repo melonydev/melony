@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react"
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react"
 import { Composer, type ComposerAttachments } from "./composer.js"
 import { AlertIcon, BackIcon, HistoryIcon, NewChatIcon } from "./icons.js"
 import { ChatMessages, type StatusText, type Widgets } from "./messages.js"
@@ -48,6 +48,16 @@ export function MelonyChat({
   const [showHistory, setShowHistory] = useState(false)
   const isBusy = chat.status !== "ready"
 
+  // Asked for once, the first time an empty chat shows.
+  const isEmpty = !showHistory && !chat.messages.length && !chat.isLoadingMessages && !chat.error
+  const { loadStarters } = chat
+  const askedForStarters = useRef(false)
+  useEffect(() => {
+    if (!isEmpty || askedForStarters.current) return
+    askedForStarters.current = true
+    void loadStarters()
+  }, [isEmpty, loadStarters])
+
   let body: ReactNode
   if (showHistory) {
     body = (
@@ -58,11 +68,16 @@ export function MelonyChat({
   } else if (chat.isLoadingMessages && !chat.messages.length) {
     body = <div className="melony-center melony-spinner" role="status" aria-label="Loading chat" />
   } else if (!chat.messages.length) {
-    body = greeting ?? (
-      <div className="melony-center melony-greeting melony-rise">
-        <Avatar src={avatarUrl} size="large" />
-        <h2>Hi, I’m {title}</h2>
-        <p>Ask me anything.</p>
+    body = (
+      <div className="melony-scroll melony-empty">
+        {greeting ?? (
+          <div className="melony-center melony-greeting melony-rise">
+            <Avatar src={avatarUrl} size="large" />
+            <h2>Hi, I’m {title}</h2>
+            <p>Ask me anything.</p>
+          </div>
+        )}
+        <ChatStarters starters={chat.starters} send={chat.send} />
       </div>
     )
   } else {
@@ -172,6 +187,22 @@ export function ChatScroll({ messages, children }: { messages: ChatMessage[]; ch
     >
       {children}
     </div>
+  )
+}
+
+/** The server's starters as buttons, for an empty chat. Picking one sends it. Nothing when there are none. */
+export function ChatStarters({ starters, send }: Pick<UseChat, "starters" | "send">) {
+  if (!starters.length) return null
+  return (
+    <ul className="melony-starters melony-rise">
+      {starters.map((text) => (
+        <li key={text}>
+          <button type="button" onClick={() => send(text)}>
+            {text}
+          </button>
+        </li>
+      ))}
+    </ul>
   )
 }
 

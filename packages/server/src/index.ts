@@ -6,6 +6,7 @@ export {
   type AuthProvider,
   type Melony,
   type MelonyOptions,
+  type Starters,
   type UserFunction,
 } from "./melony.js"
 export {

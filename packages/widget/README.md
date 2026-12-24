@@ -35,6 +35,8 @@ With `data-token-url`, the request goes to your own site with its cookies, so yo
 | `data-position` | `right` | `right` or `left` |
 | `data-color` | `#0f0f11` | Launcher colour |
 
+Example questions for an empty chat come from the server, not the script tag: see [`starters`](../server#starters). They can depend on who is signed in and on the page's `<html lang>`, and changing them needs no change on the website.
+
 On larger screens, a button in the header makes the panel larger (up to 800px wide and almost full height) and back. On phones the panel is always full screen.
 
 `window.MelonyChat.open()`, `.close()` and `.toggle()` control it from your page. `window.MelonyChat.getToken` may be set at any time before the chat is first opened.

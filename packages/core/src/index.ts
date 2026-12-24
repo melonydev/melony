@@ -122,6 +122,9 @@ export type OpenAIToolDefinition = {
 /** A custom tool's definition in the platform's JSON shape, to add to the agent. */
 export type ToolDefinition = AnthropicToolDefinition | OpenAIToolDefinition
 
+/** Response of `GET {endpoint}/starters`: messages an empty chat offers as buttons. */
+export type StartersResponse = { starters: string[] }
+
 /** Response of `GET {endpoint}/sessions`. */
 export type ListSessionsResponse = { sessions: SessionSummary[] }
 

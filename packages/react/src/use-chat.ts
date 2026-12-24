@@ -6,6 +6,7 @@ import type {
   MelonyEvent,
   ReadSessionResponse,
   SessionSummary,
+  StartersResponse,
 } from "@melony/core"
 import { AssistantMessageBuilder } from "./assistant-message.js"
 import { readError, readSse } from "./sse.js"
@@ -53,6 +54,10 @@ export type UseChat = {
   sessionsError: string | undefined
   /** Fetch the history list. Called on demand only; it never retries by itself. */
   loadSessions: () => Promise<void>
+  /** Messages the server offers for an empty chat. Empty until `loadStarters` has them. */
+  starters: string[]
+  /** Fetch the starters. Called on demand only; a failure leaves them empty. */
+  loadStarters: () => Promise<void>
 }
 
 export function useChat(options: UseChatOptions): UseChat {
@@ -71,6 +76,8 @@ export function useChat(options: UseChatOptions): UseChat {
   const [sessions, setSessions] = useState<SessionSummary[]>()
   const [isLoadingSessions, setIsLoadingSessions] = useState(false)
   const [sessionsError, setSessionsError] = useState<string>()
+
+  const [starters, setStarters] = useState<string[]>([])
 
   const sessionRef = useRef(sessionId)
   const abortRef = useRef<AbortController | null>(null)
@@ -137,6 +144,16 @@ export function useChat(options: UseChatOptions): UseChat {
       setSessionsError(errorText(cause))
     } finally {
       setIsLoadingSessions(false)
+    }
+  }, [request])
+
+  const loadStarters = useCallback(async () => {
+    try {
+      const lang = document.documentElement.lang
+      const response = await request(`/starters${lang ? `?lang=${encodeURIComponent(lang)}` : ""}`)
+      if (response.ok) setStarters(((await response.json()) as StartersResponse).starters)
+    } catch {
+      // Optional: the chat works without them, and sending a message reports a real problem.
     }
   }, [request])
 
@@ -275,6 +292,8 @@ export function useChat(options: UseChatOptions): UseChat {
     isLoadingSessions,
     sessionsError,
     loadSessions,
+    starters,
+    loadStarters,
   }
 }
 

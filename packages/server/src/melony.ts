@@ -7,6 +7,7 @@ import type {
   Platform,
   ReadSessionResponse,
   SessionSummary,
+  StartersResponse,
   ToolDefinition,
   User,
 } from "@melony/core"
@@ -87,6 +88,14 @@ export type AuthProvider<U extends User = User> = {
   unauthorized?: string
 }
 
+/**
+ * Messages an empty chat offers as buttons: a fixed list, or a function of who
+ * is asking. `lang` is the page's language (`<html lang>`), if it says one.
+ */
+export type Starters<U extends User = User> =
+  | readonly string[]
+  | ((user: U, page: { lang?: string }) => readonly string[] | Promise<readonly string[]>)
+
 export type MelonyOptions<U extends User = User> = AgentOptions & {
   /** Who is asking: your own auth as a function, or `visitors({...})` for anonymous website visitors. */
   auth: Auth<U>
@@ -100,6 +109,8 @@ export type MelonyOptions<U extends User = User> = AgentOptions & {
    * own storage with `store`; Melony never stores them.
    */
   attachments?: true | AttachmentOptions<U>
+  /** Messages an empty chat offers as buttons. Text you wrote for users; sent to every browser. Off by default. */
+  starters?: Starters<U>
 }
 
 export type Melony = {
@@ -111,6 +122,7 @@ export type Melony = {
 
 const MAX_MESSAGE_LENGTH = 32_000
 const ANONYMOUS_HISTORY_LIMIT = 20
+const STARTERS_ROUTE = /\/starters\/?$/
 const ROUTE = /\/sessions(?:\/([^/]+)(?:\/(messages|cancel))?)?\/?$/
 
 export function createMelony<U extends User = User>(options: MelonyOptions<U>): Melony {
@@ -129,6 +141,7 @@ export function createMelony<U extends User = User>(options: MelonyOptions<U>): 
     store: options.sessions ?? new MemorySessionStore(),
     tools,
     attachments: attachmentRules(options.attachments, options.platform),
+    starters: options.starters,
     // Anonymous callers see replies only. Not configurable.
     expose: auth.anonymous ? {} : (options.expose ?? {}),
     log,
@@ -168,6 +181,7 @@ export type ChatCore<U extends User> = {
   tools: readonly Tool<any, U>[]
   /** Which files a message may carry, or null for none. */
   attachments?: AttachmentRules<U> | null
+  starters?: Starters<U>
   expose: Expose
   log: Logger
   /** The caller, or null for a 401. */
@@ -179,7 +193,7 @@ export type ChatCore<U extends User> = {
   unauthorized?: string
 }
 
-/** The session routes: list, read, create, continue, cancel. */
+/** The session routes (list, read, create, continue, cancel) and the starters. */
 export function chatHandler<U extends User>(core: ChatCore<U>) {
   const { adapter, store, tools, expose, log } = core
 
@@ -243,13 +257,20 @@ export function chatHandler<U extends User>(core: ChatCore<U>) {
   }
 
   return async (request: Request): Promise<Response> => {
-    const match = ROUTE.exec(new URL(request.url).pathname)
-    if (!match) return json({ error: "Not found" }, 404)
-    const [, rawSessionId, action] = match
+    const url = new URL(request.url)
+    const match = ROUTE.exec(url.pathname)
+    const isStarters = !match && request.method === "GET" && STARTERS_ROUTE.test(url.pathname)
+    if (!match && !isStarters) return json({ error: "Not found" }, 404)
+    const [, rawSessionId, action] = match ?? []
     const sessionId = rawSessionId ? decodeURIComponent(rawSessionId) : undefined
 
     const user = await core.identify(request)
     if (!user) return json({ error: core.unauthorized ?? "Sign in to chat." }, 401)
+
+    if (isStarters) {
+      const lang = url.searchParams.get("lang")?.slice(0, 35) || undefined
+      return json({ starters: await readStarters(core.starters, user, lang, log) } satisfies StartersResponse)
+    }
 
     try {
       // Every session route checks ownership first. Another user's session is a 404, never a 403.
@@ -303,6 +324,22 @@ export function chatHandler<U extends User>(core: ChatCore<U>) {
       log("Request failed", error instanceof Error ? error.message : String(error))
       return json({ error: clientSafeError(error) }, 502)
     }
+  }
+}
+
+/** The caller's starters. They are optional, so a failure is logged and leaves the chat without them. */
+async function readStarters<U extends User>(
+  starters: Starters<U> | undefined,
+  user: U,
+  lang: string | undefined,
+  log: Logger,
+): Promise<string[]> {
+  try {
+    const list = typeof starters === "function" ? await starters(user, { lang }) : (starters ?? [])
+    return [...new Set(list.map((text) => text.trim()).filter(Boolean))]
+  } catch (error) {
+    log("Starters failed", error instanceof Error ? error.message : String(error))
+    return []
   }
 }
 

@@ -20,6 +20,7 @@ import { createMelony, defineTool, MemorySessionStore, visitors } from "@melony/
 | `sessions` | A `SessionStore`. Defaults to `MemorySessionStore` (dev only: lost on restart, one instance). |
 | `expose` | `{ tools?: boolean, reasoning?: boolean }`. Both off: the browser gets replies only. Ignored for visitors. |
 | `attachments` | `true` or `{ types?, maxBytes?, store? }`. Lets signed-in users attach files. Off by default; not allowed with `visitors()`. See [Attachments](#attachments). |
+| `starters` | `string[]` or `(user, { lang }) => string[]`. Messages an empty chat offers as buttons. Off by default. See [Starters](#starters). |
 | `log` | `(label, detail) => void`. Defaults to `console.error` with credential redaction. |
 
 Returns `{ handler(), toolDefinitions() }`. `handler()` is a standard `(Request) => Promise<Response>`; mount it at `/api/assistant/*`. `toolDefinitions()` prints your tools in this platform's shape.
@@ -38,6 +39,22 @@ createMelony({
 The [widget](../widget) sends the token from `window.MelonyChat.getToken` or `data-token-url`; `<MelonyChat>` from `headers`.
 
 For more than an identity check, `auth` also takes an object: `{ user, handle?, beforeMessage?, anonymous? }`. `handle(request, next)` wraps every request (CORS, extra routes); `beforeMessage` may refuse a message with a Response; `anonymous: true` forces replies only. `visitors()` is built this way.
+
+### Starters
+
+A few example questions help people see what the agent is for. `starters` puts them in an empty chat as buttons; picking one sends it as the user's message.
+
+```ts
+createMelony({
+  ...agent,
+  auth,
+  // One list for everyone, or a function of who is asking. `lang` is the page's <html lang>.
+  starters: (user, { lang }) =>
+    user.role === "admin" ? ["How many orders came in today?"] : ["Where is my order?"],
+})
+```
+
+Three or four short ones are enough. They reach every browser that may chat, so write them as copy for users, and offer only what this user's tools can answer. A picked starter counts toward daily caps like any message; loading them doesn't. If the function throws, the error is logged and the chat shows none.
 
 ## `defineTool({ name, description, label?, widget?, input, run })`
 

@@ -90,6 +90,8 @@ Options: `data-title`, `data-subtitle`, `data-avatar` (your logo's URL), `data-t
 
 The token goes to this service as `Authorization: Bearer`, and [`src/auth.ts`](src/auth.ts) checks it. With `data-token-url`, your route checks your own session and signs a short-lived JWT (a few minutes) with the user's ID and whatever your tools need; `src/auth.ts` verifies it with the shared secret.
 
+To show example questions in an empty chat, pass `starters` to `createMelony` in [`src/index.ts`](src/index.ts): a list, or a function of the user and the page's language.
+
 Or in your own React app:
 
 ```tsx
