@@ -15,7 +15,7 @@ How the Melony agency takes a customer from first call to handover with this SDK
 | Answer website visitors | A **public agent** with only tools a stranger may use, plus `createMelony` with `auth: visitors(...)` and `@melony/widget` | The customer's Cloud Run, on their domain |
 | Assist the app's signed-in users | An **internal agent** with tools that call the customer's systems, plus `createMelony` with the customer's auth, and `@melony/widget` (`getToken` or `data-token-url`) or `@melony/react` | The customer's backend, or their Cloud Run |
 
-- Public and internal agents are always **separate agents** with separate tools, even when one customer needs both. On Cloud Run each is its own deployment of the template (`MELONY_AUTH=visitors` or `users`), with its own repository, project and key.
+- Public (anonymous visitors) and internal agents are always **separate agents** with separate tools, even when one customer needs both. Kinds of signed-in users may share one agent when `instructions` and `tools` are functions of the user. On Cloud Run each is its own deployment of the template (`MELONY_AUTH=visitors` or `users`), with its own repository, project and key.
 - Prefer custom tools (`defineTool`) running in the customer's process over MCP servers. Use MCP only when the same tools must also work outside the SDK, for example in Slack.
 - An agent that only answers from documents needs no custom tools. Use the platform's own knowledge and file features.
 

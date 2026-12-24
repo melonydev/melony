@@ -16,7 +16,8 @@ import { createMelony, defineTool, MemorySessionStore, visitors } from "@melony/
 | `vaultId` | Optional. Passed when a session is created. On OpenAI, only with `useHostedEnvironment`. |
 | `useHostedEnvironment` | OpenAI: run sessions in an OpenAI-hosted sandbox (`environment: { type: "openai_hosted" }`). Off by default. |
 | `auth` | Who is asking. Your own auth as `(req) => { id, ... } \| null` (null answers 401), or `visitors({...})` for anonymous website visitors. |
-| `tools` | Custom tools from `defineTool`. |
+| `tools` | Custom tools from `defineTool`: a list, or `(user) => Tool[]`. See [Different users](#different-users). |
+| `instructions` | `(user) => string`. Instructions for a user's new chats, in place of the agent's own. Off by default. See [Different users](#different-users). |
 | `sessions` | A `SessionStore`. Defaults to `MemorySessionStore` (dev only: lost on restart, one instance). |
 | `expose` | `{ tools?: boolean, reasoning?: boolean }`. Both off: the browser gets replies only. Ignored for visitors. |
 | `attachments` | `true` or `{ types?, maxBytes?, store? }`. Lets signed-in users attach files. Off by default; not allowed with `visitors()`. See [Attachments](#attachments). |
@@ -40,6 +41,28 @@ The [widget](../widget) sends the token from `window.MelonyChat.getToken` or `da
 
 For more than an identity check, `auth` also takes an object: `{ user, handle?, beforeMessage?, anonymous? }`. `handle(request, next)` wraps every request (CORS, extra routes); `beforeMessage` may refuse a message with a Response; `anonymous: true` forces replies only. `visitors()` is built this way.
 
+### Different users
+
+By default every chat runs with the agent's own instructions and tools. When kinds of signed-in users need different ones, choose them in your code:
+
+```ts
+createMelony({
+  ...agent,
+  auth,
+  instructions: (user) => [base, user.role === "staff" ? staffPart : customerPart].join("\n\n"),
+  tools: (user) => (user.role === "staff" ? staffTools : customerTools),
+})
+```
+
+The choice comes from the user your `auth` returned, so nobody can ask for another kind. A customer's chat never receives the staff instructions or tools, so it cannot reveal them.
+
+- **They replace the agent's own, for that chat only.** The agent on the platform never changes. `instructions` replaces its whole prompt. `tools` as a function replaces its whole tool list, built-in and MCP tools included, and there is nothing to add on the platform. `tools` as a list works as before.
+- **A chat keeps the instructions and tool list it started with.** Changes reach new chats. Which tools may *run* is checked again on every message, so a user who lost a tool cannot use it in an old chat.
+- **Before a user changes kind**, or when you first turn this on, remember that their old chats keep the old instructions. Use a separate `sessions` store if those must not be continued.
+- **If a function throws**, or `instructions` returns no text, the error is logged and the chat does not start. It never falls back to the agent's own.
+
+These are not a substitute for access checks: tools must still scope every read and write to the user. Anonymous website visitors still get [a separate agent](#visitorsoptions-anonymous-website-visitors).
+
 ### Starters
 
 A few example questions help people see what the agent is for. `starters` puts them in an empty chat as buttons; picking one sends it as the user's message.
@@ -58,7 +81,7 @@ Three or four short ones are enough. They reach every browser that may chat, so 
 
 ## `defineTool({ name, description, label?, widget?, input, run })`
 
-`input` is a zod schema. `run(input, { user, sessionId, signal })` may return a string or any JSON value. Throwing sends an error result to the agent; it never crashes the turn. Add the same tool to your agent on the platform (`toolDefinitions(tools, platform)` prints it).
+`input` is a zod schema. `run(input, { user, sessionId, signal })` may return a string or any JSON value. Throwing sends an error result to the agent; it never crashes the turn. Add the same tool to your agent on the platform (`toolDefinitions(tools, platform)` prints it), unless `tools` is a function.
 
 `label` is optional text for end users, such as `"Checking your orders"`. The chat shows it beside the thinking dots while the tool runs, so a slow tool doesn't look stuck. It is sent to every browser, visitors included, whatever `expose` says, so write it as copy: no internal names. The tool's name, input and result stay hidden unless `expose.tools` is on. Without a running label, the chat says "Thinking" while the platform reports the model is reasoning and "Working" otherwise; only that state is sent, never the reasoning.
 

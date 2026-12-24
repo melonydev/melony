@@ -1,4 +1,4 @@
-import type { AttachmentUpload, Message, MelonyEvent, Platform } from "@melony/core"
+import type { AttachmentUpload, Message, MelonyEvent, Platform, ToolDefinition } from "@melony/core"
 import type { StoredAttachment } from "../attachments.js"
 import type { ToolOutcome } from "../tool.js"
 
@@ -19,10 +19,17 @@ export type TurnContext = {
   signal: AbortSignal
 }
 
+/** What a new session uses in place of the agent's own settings. Unset: the agent's. */
+export type SessionSettings = {
+  instructions?: string
+  /** Every tool the session gets, in the platform's shape. Replaces the agent's whole list. */
+  tools?: ToolDefinition[]
+}
+
 /** One hosted agent platform. Each adapter talks to exactly one. */
 export interface PlatformAdapter {
   readonly platform: Platform
-  createSession(): Promise<string>
+  createSession(settings?: SessionSettings): Promise<string>
   /** Send one user message and stream the turn until it ends. */
   runTurn(sessionId: string, input: TurnInput, context: TurnContext): AsyncGenerator<MelonyEvent>
   cancelTurn(sessionId: string): Promise<void>

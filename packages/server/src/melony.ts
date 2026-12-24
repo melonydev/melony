@@ -13,7 +13,7 @@ import type {
 } from "@melony/core"
 import { createAnthropicAdapter } from "./adapters/anthropic.js"
 import { createOpenAIAdapter } from "./adapters/openai.js"
-import type { PlatformAdapter, TurnInput } from "./adapters/types.js"
+import type { PlatformAdapter, SessionSettings, TurnInput } from "./adapters/types.js"
 import {
   type AttachmentOptions,
   type AttachmentRules,
@@ -96,11 +96,29 @@ export type Starters<U extends User = User> =
   | readonly string[]
   | ((user: U, page: { lang?: string }) => readonly string[] | Promise<readonly string[]>)
 
+/** The instructions a user's new chats run with, in place of the agent's own. */
+export type Instructions<U extends User = User> = (user: U) => string | Promise<string>
+
+/** Custom tools: one list for everyone, or a function of who is asking. */
+export type Tools<U extends User = User> =
+  | readonly Tool<any, U>[]
+  | ((user: U) => readonly Tool<any, U>[] | Promise<readonly Tool<any, U>[]>)
+
 export type MelonyOptions<U extends User = User> = AgentOptions & {
   /** Who is asking: your own auth as a function, or `visitors({...})` for anonymous website visitors. */
   auth: Auth<U>
-  /** Custom tools this server runs in-process. They receive the user `auth` returned. */
-  tools?: Tool<any, U>[]
+  /**
+   * Custom tools this server runs in-process. They receive the user `auth` returned.
+   * A list must also be on the agent on the platform. A function gives each new chat
+   * exactly the tools it returns, in place of every tool on the agent, and is asked
+   * again on each message, so a user who lost a tool cannot use it in an old chat.
+   */
+  tools?: Tools<U>
+  /**
+   * Instructions for each new chat, by user, in place of the agent's own. Off by
+   * default. A chat keeps the ones it started with.
+   */
+  instructions?: Instructions<U>
   /** Show tool calls and/or reasoning in the browser. Both off by default, and always off for anonymous callers. */
   expose?: Expose
   /**
@@ -116,7 +134,7 @@ export type MelonyOptions<U extends User = User> = AgentOptions & {
 export type Melony = {
   /** A standard fetch handler. Mount it under any path, e.g. `/api/assistant/*`. */
   handler: () => (request: Request) => Promise<Response>
-  /** Tool definitions in this platform's JSON shape, to add to the agent. */
+  /** Tool definitions in this platform's JSON shape, to add to the agent. Empty when `tools` is a function: each chat gets its own. */
   toolDefinitions: () => ToolDefinition[]
 }
 
@@ -128,7 +146,7 @@ const ROUTE = /\/sessions(?:\/([^/]+)(?:\/(messages|cancel))?)?\/?$/
 export function createMelony<U extends User = User>(options: MelonyOptions<U>): Melony {
   const log = options.log ?? defaultLogger
   const tools = options.tools ?? []
-  checkToolNames(tools)
+  if (typeof tools !== "function") checkToolNames(tools)
   if (!options.auth) throw new Error("createMelony: auth is required: who is asking?")
   const auth: AuthProvider<U> = typeof options.auth === "function" ? { user: options.auth } : options.auth
   const agent = { agentId: options.agentId }
@@ -140,6 +158,8 @@ export function createMelony<U extends User = User>(options: MelonyOptions<U>): 
     adapter: options.adapter ?? createAdapter(options, log),
     store: options.sessions ?? new MemorySessionStore(),
     tools,
+    instructions: options.instructions,
+    platform: options.platform,
     attachments: attachmentRules(options.attachments, options.platform),
     starters: options.starters,
     // Anonymous callers see replies only. Not configurable.
@@ -162,7 +182,7 @@ export function createMelony<U extends User = User>(options: MelonyOptions<U>): 
 
   return {
     handler: () => handler,
-    toolDefinitions: () => toolDefinitions(tools, options.platform),
+    toolDefinitions: () => (typeof tools === "function" ? [] : toolDefinitions(tools, options.platform)),
   }
 }
 
@@ -178,7 +198,9 @@ export function checkToolNames(tools: readonly Tool<any, any>[]) {
 export type ChatCore<U extends User> = {
   adapter: PlatformAdapter
   store: SessionStore
-  tools: readonly Tool<any, U>[]
+  tools: Tools<U>
+  instructions?: Instructions<U>
+  platform: Platform
   /** Which files a message may carry, or null for none. */
   attachments?: AttachmentRules<U> | null
   starters?: Starters<U>
@@ -195,7 +217,26 @@ export type ChatCore<U extends User> = {
 
 /** The session routes (list, read, create, continue, cancel) and the starters. */
 export function chatHandler<U extends User>(core: ChatCore<U>) {
-  const { adapter, store, tools, expose, log } = core
+  const { adapter, store, expose, log } = core
+
+  const toolsFor = async (user: U) => {
+    if (typeof core.tools !== "function") return core.tools
+    const tools = await core.tools(user)
+    checkToolNames(tools)
+    return tools
+  }
+
+  /** What a new chat gets for this user. Any failure here stops the chat: never fall back to the agent's own. */
+  const settingsFor = async (user: U, tools: readonly Tool<any, U>[]): Promise<SessionSettings> => {
+    const settings: SessionSettings = {}
+    if (core.instructions) {
+      const instructions = await core.instructions(user)
+      if (typeof instructions !== "string" || !instructions.trim()) throw new Error("instructions returned no text.")
+      settings.instructions = instructions
+    }
+    if (typeof core.tools === "function") settings.tools = toolDefinitions(tools, core.platform)
+    return settings
+  }
 
   async function* turn(
     user: U,
@@ -203,9 +244,10 @@ export function chatHandler<U extends User>(core: ChatCore<U>) {
     signal: AbortSignal,
   ): AsyncGenerator<MelonyEvent> {
     try {
+      const tools = await toolsFor(user)
       let sessionId = request.sessionId
       if (!sessionId) {
-        sessionId = await adapter.createSession()
+        sessionId = await adapter.createSession(await settingsFor(user, tools))
         const now = new Date().toISOString()
         const opening = request.input.text || request.input.attachments.map((file) => file.name).join(", ")
         await store.create({
@@ -287,7 +329,7 @@ export function chatHandler<U extends User>(core: ChatCore<U>) {
       }
 
       if (request.method === "GET" && record && !action) {
-        const messages = visibleMessages(withWidgets(await adapter.listMessages(record.id), tools), expose)
+        const messages = visibleMessages(withWidgets(await adapter.listMessages(record.id), await toolsFor(user)), expose)
         return json({ session: toSummary(record), messages } satisfies ReadSessionResponse)
       }
 

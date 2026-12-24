@@ -10,6 +10,7 @@ type Script = (sent: Event, push: (event: Event) => void) => void
 export function fakeAnthropic(script: Script) {
   const sent: Event[] = []
   const history: Event[] = []
+  const created: Record<string, unknown>[] = []
   let sessionCount = 0
   let queue: Event[] = []
   let wake: (() => void) | null = null
@@ -24,7 +25,10 @@ export function fakeAnthropic(script: Script) {
   const client = {
     beta: {
       sessions: {
-        create: async () => ({ id: `sesn_${++sessionCount}` }),
+        create: async (params: Record<string, unknown>) => {
+          created.push(params)
+          return { id: `sesn_${++sessionCount}` }
+        },
         events: {
           stream: async () => {
             const controller = new AbortController()
@@ -64,6 +68,7 @@ export function fakeAnthropic(script: Script) {
   return {
     client: client as unknown as Anthropic,
     sent,
+    created,
     abortStream: () => streamController?.abort(),
   }
 }

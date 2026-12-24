@@ -194,10 +194,12 @@ export function createOpenAIAdapter(options: OpenAIAdapterOptions): PlatformAdap
   return {
     platform: "openai",
 
-    async createSession() {
+    async createSession(settings = {}) {
       try {
         const session = await sessions.create({
           agent_id: options.agentId,
+          // Only for this session. The agent itself never changes.
+          ...(settings.instructions === undefined && !settings.tools ? {} : { agent: settings as OpenAI.Beta.Agents.SessionCreateParams.Agent }),
           environment: options.useHostedEnvironment ? { type: "openai_hosted" } : { type: "none" },
           ...(options.vaultId ? { vault_ids: [options.vaultId] } : {}),
           stream: false,

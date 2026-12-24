@@ -6,7 +6,7 @@ import type {
 import type { AssistantPart, Attachment, Message, MelonyEvent, ToolCall } from "@melony/core"
 import { attachmentText, isStored, isTextAttachment, readStoredNote, storedNote } from "../attachments.js"
 import { defaultLogger, type Logger, PlatformError } from "../redact.js"
-import type { CustomToolCall, PlatformAdapter, TurnContext, TurnInput } from "./types.js"
+import type { CustomToolCall, PlatformAdapter, SessionSettings, TurnContext, TurnInput } from "./types.js"
 
 export const ANTHROPIC_MESSAGES = {
   invalidKey: "This agent needs a valid Anthropic API key.",
@@ -171,10 +171,10 @@ export function createAnthropicAdapter(options: AnthropicAdapterOptions): Platfo
   return {
     platform: "anthropic",
 
-    async createSession() {
+    async createSession(settings = {}) {
       try {
         const session = await api.beta.sessions.create({
-          agent: options.agentId,
+          agent: sessionAgent(options.agentId, settings),
           environment_id: options.environmentId,
           ...(options.vaultId ? { vault_ids: [options.vaultId] } : {}),
         })
@@ -203,6 +203,17 @@ export function createAnthropicAdapter(options: AnthropicAdapterOptions): Platfo
       }
       return mapEventsToMessages(events)
     },
+  }
+}
+
+/** The agent as it is, or with this session's own instructions and tools. The agent itself never changes. */
+function sessionAgent(id: string, { instructions, tools }: SessionSettings) {
+  if (instructions === undefined && !tools) return id
+  return {
+    type: "agent_with_overrides" as const,
+    id,
+    ...(instructions === undefined ? {} : { system: instructions }),
+    ...(tools ? { tools: tools as Anthropic.Beta.Sessions.BetaManagedAgentsAgentWithOverridesParams["tools"] } : {}),
   }
 }
 
