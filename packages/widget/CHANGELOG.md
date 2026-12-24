@@ -1,5 +1,11 @@
 # @melony/widget
 
+## 0.17.0
+
+### Minor Changes
+
+- 47c0a1d: Show the chat in another language: `lang` and `translations` on `MelonyChat`, or on `window.MelonyChat` for the widget.
+
 ## 0.16.0
 
 ### Minor Changes
